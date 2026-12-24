@@ -234,7 +234,7 @@ class _AboutScreenState extends State<AboutScreen> {
                               ],
                             )
                           else if (loading)
-                            const LinearProgressIndicator()
+                            const WavyLinearProgress()
                           else
                             const Text(
                               'Profil GitHub belum dapat dimuat. '
@@ -408,8 +408,8 @@ class _DonateScreenState extends State<DonateScreen> {
           ],
           bottom: loading
               ? PreferredSize(
-                  preferredSize: const Size.fromHeight(3),
-                  child: LinearProgressIndicator(
+                  preferredSize: const Size.fromHeight(12),
+                  child: WavyLinearProgress(
                     value: progress == 0 ? null : progress / 100,
                   ),
                 )

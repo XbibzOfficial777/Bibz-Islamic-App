@@ -492,7 +492,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                     const SizedBox(
                       width: 16,
                       height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: WavyCircularProgress(size: 18),
                     ),
                   ],
                 ],
@@ -553,7 +553,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                     ? const SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: WavyCircularProgress(size: 18),
                       )
                     : const Icon(Icons.my_location),
                 label: Text(loading ? 'Memperbarui…' : 'Perbarui Lokasi'),
@@ -597,7 +597,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                     if (searchingLocations)
                       const Padding(
                         padding: EdgeInsets.only(top: 12),
-                        child: LinearProgressIndicator(),
+                        child: WavyLinearProgress(),
                       ),
                     if (locationSearchError != null)
                       Padding(

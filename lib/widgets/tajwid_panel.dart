@@ -39,7 +39,7 @@ class _TajwidPanelState extends State<TajwidPanel> {
       if (snapshot.connectionState == ConnectionState.waiting) {
         return const Padding(
           padding: EdgeInsets.all(12),
-          child: LinearProgressIndicator(),
+          child: WavyLinearProgress(),
         );
       }
       if (snapshot.hasError) {

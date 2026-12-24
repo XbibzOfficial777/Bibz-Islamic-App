@@ -79,7 +79,7 @@ class _WeatherQuakeScreenState extends State<WeatherQuakeScreen> {
                 if (loading && weather == null && latestQuake == null)
                   const Padding(
                     padding: EdgeInsets.all(32),
-                    child: Center(child: CircularProgressIndicator()),
+                    child: Center(child: WavyCircularProgress()),
                   ),
                 _weatherCard(context, scheme),
                 const SizedBox(height: 16),
@@ -154,7 +154,7 @@ class _WeatherQuakeScreenState extends State<WeatherQuakeScreen> {
             if (weatherError != null)
               _errorRow(weatherError!)
             else if (value == null)
-              const LinearProgressIndicator()
+              const WavyLinearProgress()
             else ...[
               Row(
                 children: [
@@ -280,7 +280,7 @@ class _WeatherQuakeScreenState extends State<WeatherQuakeScreen> {
             if (quakeError != null)
               _errorRow(quakeError!)
             else if (value == null)
-              const LinearProgressIndicator()
+              const WavyLinearProgress()
             else ...[
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -359,7 +359,7 @@ class _WeatherQuakeScreenState extends State<WeatherQuakeScreen> {
                         ? child
                         : const Padding(
                             padding: EdgeInsets.all(32),
-                            child: Center(child: CircularProgressIndicator()),
+                            child: Center(child: WavyCircularProgress()),
                           ),
                     errorBuilder: (context, error, stack) => Padding(
                       padding: const EdgeInsets.all(16),

@@ -379,6 +379,38 @@ void main() {
     expect(requests, requestsBefore);
   });
 
+  testWidgets('loading wavy tampil dan berhenti saat reduce-motion', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              WavyLinearProgress(value: 0.4),
+              WavyLinearProgress(),
+              WavyCircularProgress(),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(WavyLinearProgress), findsNWidgets(2));
+    expect(find.byType(WavyCircularProgress), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(disableAnimations: true),
+          child: Scaffold(body: WavyCircularProgress()),
+        ),
+      ),
+    );
+    // Reduce-motion: tidak ada frame terjadwal terus-menerus.
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
   test('native adhan uses an explicit Android resource URI', () {
     expect(
       quranxAdhanResourceUri,

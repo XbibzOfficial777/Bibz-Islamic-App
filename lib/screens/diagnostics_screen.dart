@@ -123,7 +123,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
           ),
           const SizedBox(height: 8),
           if (loading)
-            const Center(child: CircularProgressIndicator())
+            const Center(child: WavyCircularProgress())
           else if (files.isEmpty)
             const Text('Belum ada file log yang tersimpan.')
           else
