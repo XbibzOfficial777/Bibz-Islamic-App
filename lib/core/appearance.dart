@@ -3,7 +3,7 @@ part of '../main.dart';
 class QuranXAppearance {
   const QuranXAppearance({
     this.themePreference = AppThemePreference.system,
-    this.colorPreset = 'emerald',
+    this.colorPreset = 'dynamic',
     this.fontFamily = 'system',
     this.textScale = 1.0,
     this.showTranslation = true,
@@ -29,6 +29,11 @@ class QuranXAppearance {
         return ThemeMode.system;
     }
   }
+
+  /// Warna Material You dari wallpaper perangkat dipakai bila preset
+  /// 'dynamic' (default). Seed ini fallback untuk preset lain/perangkat
+  /// yang tidak menyediakan dynamic color.
+  bool get useDynamicColor => colorPreset == 'dynamic';
 
   Color get seedColor {
     switch (colorPreset) {
@@ -78,7 +83,7 @@ class QuranXAppearance {
 extension AppearanceStore on LocalStore {
   QuranXAppearance appearance() => QuranXAppearance(
     themePreference: themePreference(),
-    colorPreset: preferences.getString('color_preset') ?? 'emerald',
+    colorPreset: preferences.getString('color_preset') ?? 'dynamic',
     fontFamily: preferences.getString('font_family') ?? 'system',
     textScale: preferences.getDouble('text_scale') ?? 1.0,
     showTranslation: preferences.getBool('show_translation') ?? true,

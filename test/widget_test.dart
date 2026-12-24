@@ -1,3 +1,7 @@
+// Flutter 3.50 menandai material.dart/cupertino.dart deprecated
+// demi package material_ui/cupertino_ui; migrasi itu pekerjaan
+// terpisah, app tetap di Material bawaan untuk rilis ini.
+// ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -266,28 +270,50 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: DiagnosticsScreen()));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.textContaining('visible diagnostics warning'), findsOneWidget);
-    expect(find.text('Copy Full Error Log'), findsOneWidget);
-    expect(find.text('Report Issue'), findsOneWidget);
+    // Detail teknis dilipat secara default (tidak memenuhi layar).
+    for (
+      var i = 0;
+      i < 6 && find.text('Detail teknis').evaluate().isEmpty;
+      i++
+    ) {
+      await tester.drag(find.byType(ListView).first, const Offset(0, -400));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.text('Detail teknis'), findsWidgets);
+    await tester.tap(find.text('Detail teknis').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.textContaining('visible diagnostics warning'), findsWidgets);
   });
 
   testWidgets('error details exposes copy and report actions', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
-        home: ErrorDetailsView(
-          title: 'Audio gagal',
-          detail: 'full stack trace',
+      const MaterialApp(
+        home: Scaffold(
+          body: ErrorDetailsView(
+            title: 'Audio gagal',
+            detail: 'full stack trace',
+          ),
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(ErrorDetailsView), findsOneWidget);
-    await tester.drag(find.byType(ListView), const Offset(0, -500));
-    await tester.pumpAndSettle();
-    expect(find.text('Copy Full Error Log'), findsOneWidget);
-    expect(find.text('Report Issue'), findsOneWidget);
+    expect(find.text('full stack trace'), findsNothing);
+    for (
+      var i = 0;
+      i < 6 && find.text('Report Issue').evaluate().isEmpty;
+      i++
+    ) {
+      await tester.drag(find.byType(ListView).first, const Offset(0, -400));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.text('Kirim laporan via email'), findsWidgets);
+    expect(find.text('Copy Full Error Log'), findsWidgets);
+    expect(find.text('Report Issue'), findsWidgets);
   });
 
   testWidgets('QuranX home displays the Quran navigation', (
@@ -304,5 +330,49 @@ void main() {
     expect(find.text('Surah pilihan'), findsOneWidget);
     expect(find.text('Quran'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  test('friendly error messages never expose stack traces', () {
+    final gps = friendlyErrorMessage(GpsServiceDisabledException());
+    expect(gps, contains('nonaktif'));
+    expect(gps, isNot(contains('Exception')));
+    expect(gps, isNot(contains('location_service.dart')));
+    expect(friendlyErrorMessage(StateError('pesan aman')), 'pesan aman');
+    expect(
+      friendlyErrorMessage(Exception('internal')),
+      isNot(contains('internal')),
+    );
+  });
+
+  test('adhan catalog has bundled offline voice and selectable downloads', () {
+    expect(adhanVoices.first.isBundled, isTrue);
+    expect(adhanVoiceById('tidak-ada').id, adhanVoices.first.id);
+    final downloadable = adhanVoices.where((v) => !v.isBundled).toList();
+    expect(downloadable.length, greaterThanOrEqualTo(5));
+    for (final voice in downloadable) {
+      expect(voice.url, startsWith('https://'));
+    }
+    final ids = adhanVoices.map((v) => v.id).toSet();
+    expect(ids.length, adhanVoices.length);
+  });
+
+  test('error reporter queues reports for the developer email', () async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    ErrorReporter.initialize(preferences);
+    ErrorReporter.enqueue(
+      context: 'test.context',
+      message: 'boom',
+      detail: 'stack detail',
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(ErrorReporter.pendingCount, greaterThanOrEqualTo(1));
+    expect(errorReportEmail, 'xbibzreal@xbibzofficial.my.id');
+  });
+
+  test('update version comparison is realtime-safe', () {
+    expect(compareVersions('v1.9.0', appVersion), greaterThan(0));
+    expect(compareVersions('1.8.0', appVersion), 0);
+    expect(compareVersions('v1.7.9', appVersion), lessThan(0));
   });
 }

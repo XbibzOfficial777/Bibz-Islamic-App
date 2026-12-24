@@ -37,6 +37,7 @@ Future<void> main() async {
 
   final preferences = await SharedPreferences.getInstance();
   await DiagnosticLog.initialize(preferences);
+  ErrorReporter.initialize(preferences);
   final repository = QuranRepository(QuranApiClient(), LocalStore(preferences));
   final downloads = BackgroundDownloadCoordinator(repository);
   await downloads.initialize();
@@ -86,37 +87,123 @@ class _BibzAppState extends State<BibzApp> {
     if (mounted) setState(() => appearance = value);
   }
 
-  @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'QuranX',
-    debugShowCheckedModeBanner: false,
-    themeMode: appearance.themeMode,
-    theme: ThemeData(
+  ThemeData _theme(ColorScheme? dynamicScheme, Brightness brightness) {
+    final scheme = appearance.useDynamicColor && dynamicScheme != null
+        ? dynamicScheme.harmonized()
+        : ColorScheme.fromSeed(
+            seedColor: appearance.seedColor,
+            brightness: brightness,
+          );
+    return ThemeData(
+      brightness: brightness,
       fontFamily: appearance.resolvedFontFamily,
-      colorScheme: ColorScheme.fromSeed(seedColor: appearance.seedColor),
+      colorScheme: scheme,
       useMaterial3: true,
-    ),
-    darkTheme: ThemeData(
-      brightness: Brightness.dark,
-      fontFamily: appearance.resolvedFontFamily,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: appearance.seedColor,
-        brightness: Brightness.dark,
+      visualDensity: VisualDensity.adaptivePlatformDensity,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+        },
       ),
-      useMaterial3: true,
-    ),
-    builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(context)
-          .copyWith(textScaler: TextScaler.linear(appearance.textScale)),
-      child: child ?? const SizedBox.shrink(),
-    ),
-    home: HomeScreen(
-      repository: widget.repository,
-      appearance: appearance,
-      onAppearanceChanged: setAppearance,
-      audio: audio,
-      network: network,
-      downloads: downloads,
+      cardTheme: CardThemeData(
+        elevation: 0,
+        color: scheme.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5)),
+        ),
+        margin: const EdgeInsets.only(bottom: 12),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(52),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
+          ),
+          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(52),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
+          ),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(28),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(28),
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(28),
+          borderSide: BorderSide(color: scheme.primary, width: 2),
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: 16,
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        elevation: 0,
+        backgroundColor: scheme.surfaceContainer,
+        indicatorColor: scheme.secondaryContainer,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      ),
+      appBarTheme: AppBarTheme(
+        backgroundColor: scheme.surface,
+        foregroundColor: scheme.onSurface,
+        elevation: 0,
+        scrolledUnderElevation: 2,
+        centerTitle: false,
+        titleTextStyle: TextStyle(
+          color: scheme.onSurface,
+          fontSize: 22,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      chipTheme: ChipThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => DynamicColorBuilder(
+    builder: (lightDynamic, darkDynamic) => MaterialApp(
+      title: 'QuranX',
+      debugShowCheckedModeBanner: false,
+      themeMode: appearance.themeMode,
+      theme: _theme(lightDynamic, Brightness.light),
+      darkTheme: _theme(darkDynamic, Brightness.dark),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(appearance.textScale)),
+        child: child ?? const SizedBox.shrink(),
+      ),
+      home: HomeScreen(
+        repository: widget.repository,
+        appearance: appearance,
+        onAppearanceChanged: setAppearance,
+        audio: audio,
+        network: network,
+        downloads: downloads,
+      ),
     ),
   );
 }
@@ -141,14 +228,83 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+  final UpdateChecker _updateChecker = UpdateChecker();
+  Timer? _updateTimer;
+  bool _updateDialogOpen = false;
   int tab = 0;
   final searchController = TextEditingController();
   List<Map<String, dynamic>> searchResults = [];
   bool searching = false;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // Trigger update sinkron: cek saat app terbuka, berkala tiap
+    // 15 menit, dan setiap kembali ke foreground — tanpa perlu
+    // tutup-buka aplikasi.
+    unawaited(_checkForUpdate());
+    _updateTimer = Timer.periodic(
+      const Duration(minutes: 15),
+      (_) => unawaited(_checkForUpdate()),
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_checkForUpdate());
+    }
+  }
+
+  Future<void> _checkForUpdate() async {
+    final update = await _updateChecker.check();
+    if (update == null || !mounted || _updateDialogOpen) return;
+    _updateDialogOpen = true;
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          icon: const Icon(Icons.system_update_outlined),
+          title: Text('Update QuranX ${update.version} tersedia'),
+          content: Text(
+            update.notes.isEmpty
+                ? 'Versi baru sudah rilis. Unduh dari halaman release '
+                      'GitHub untuk memperbarui aplikasi.'
+                : update.notes.length > 500
+                ? '${update.notes.substring(0, 500)}…'
+                : update.notes,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Nanti'),
+            ),
+            FilledButton.icon(
+              onPressed: () async {
+                Navigator.pop(context);
+                await launchUrl(
+                  Uri.parse(update.releaseUrl),
+                  mode: LaunchMode.externalApplication,
+                );
+              },
+              icon: const Icon(Icons.download_outlined),
+              label: const Text('Unduh update'),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      _updateDialogOpen = false;
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _updateTimer?.cancel();
+    _updateChecker.dispose();
     searchController.dispose();
     super.dispose();
   }
@@ -256,6 +412,31 @@ class _HomeScreenState extends State<HomeScreen> {
             },
           ),
           ListTile(
+            leading: const Icon(Icons.cloud_outlined),
+            title: const Text('Cuaca & Gempa BMKG'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) =>
+                      WeatherQuakeScreen(repository: widget.repository),
+                ),
+              );
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.volunteer_activism_outlined),
+            title: const Text('Donate'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const DonateScreen()),
+              );
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.settings_outlined),
             title: const Text('Settings'),
             onTap: () {
@@ -324,14 +505,37 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
         ),
         Expanded(
-          child: IndexedStack(
-            index: tab,
-            children: [
-              _homeTab(context),
-              _quranTab(context),
-              _bookmarksTab(context),
-              _settingsTab(context),
-            ],
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 880),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 280),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, 0.015),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                ),
+                child: KeyedSubtree(
+                  key: ValueKey<int>(tab),
+                  child: IndexedStack(
+                    index: tab,
+                    children: [
+                      _homeTab(context),
+                      _quranTab(context),
+                      _bookmarksTab(context),
+                      _settingsTab(context),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ],
@@ -366,38 +570,18 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _homeTab(BuildContext context) {
     final last = widget.repository.store.lastRead();
+    final savedCity = readSavedPrayerCity(widget.repository.store.preferences);
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.primaryContainer,
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(18),
-                child: Image.asset(
-                  'assets/brand/bibz_islamic_logo.png',
-                  width: 76,
-                  height: 76,
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text('Assalamu’alaikum', style: TextStyle(fontSize: 15)),
-              SizedBox(height: 8),
-              Text(
-                'Lanjutkan tilawah dengan tenang.',
-                style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800),
-              ),
-              SizedBox(height: 14),
-              Text(
-                'Data yang sudah dibuka tersimpan aman untuk digunakan offline.',
-              ),
-            ],
+        _MosqueBanner(
+          savedCityName: savedCity?.name,
+          onOpenPrayer: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) =>
+                  PrayerSettingsScreen(repository: widget.repository),
+            ),
           ),
         ),
         const SizedBox(height: 18),
@@ -431,7 +615,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     onPressed: () => runSearch(searchController.text),
                     icon: const Icon(Icons.arrow_forward),
                   ),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
           ),
         ),
         if (searchResults.isNotEmpty) ...[
@@ -585,11 +768,34 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ),
-      const Card(
+      Card(
         child: ListTile(
-          leading: Icon(Icons.info_outline),
-          title: Text('Tentang QuranX'),
-          subtitle: Text('API: bibzislamicc.vercel.app/api/v1'),
+          leading: const Icon(Icons.volunteer_activism_outlined),
+          title: const Text('Donate'),
+          subtitle: const Text(
+            'Dukung pengembangan lewat Sociabuzz, di dalam aplikasi.',
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const DonateScreen()),
+          ),
+        ),
+      ),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.info_outline),
+          title: const Text('Tentang QuranX'),
+          subtitle: const Text(
+            'Xbibz Official Technology ID • profil GitHub real-time',
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => AboutScreen(repository: widget.repository),
+            ),
+          ),
         ),
       ),
     ],
@@ -608,5 +814,91 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     if (mounted) setState(() {});
+  }
+}
+
+/// Banner atas beranda: animasi Lottie masjid dari file user, di atas
+/// gradasi Material You, dengan sapaan dan pintasan jadwal sholat.
+class _MosqueBanner extends StatelessWidget {
+  const _MosqueBanner({required this.onOpenPrayer, this.savedCityName});
+
+  final VoidCallback onOpenPrayer;
+  final String? savedCityName;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final width = MediaQuery.sizeOf(context).width;
+    final bannerHeight = (width * 0.52).clamp(190.0, 300.0);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(32),
+      child: Container(
+        height: bannerHeight,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [scheme.primaryContainer, scheme.tertiaryContainer],
+          ),
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Lottie.asset(
+              'assets/lottie/mosque_animation.json',
+              fit: BoxFit.cover,
+              alignment: Alignment.bottomCenter,
+              repeat: true,
+              errorBuilder: (context, error, stack) => const SizedBox.shrink(),
+            ),
+            Positioned(
+              left: 20,
+              right: 20,
+              top: 18,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Assalamu’alaikum',
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(color: scheme.onPrimaryContainer),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Lanjutkan tilawah\ndengan tenang.',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      color: scheme.onPrimaryContainer,
+                      fontWeight: FontWeight.w800,
+                      height: 1.15,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 14,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      onPressed: onOpenPrayer,
+                      icon: const Icon(Icons.mosque_outlined),
+                      label: Text(
+                        savedCityName == null
+                            ? 'Atur jadwal sholat'
+                            : 'Jadwal • $savedCityName',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

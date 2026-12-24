@@ -191,3 +191,33 @@ The GPS prayer resolver now tries the original reverse-geocoded locality and nor
 When the user taps the GPS action, QuranX requests location permission automatically if it has not been granted. If permission was permanently denied, the app offers to open QuranX application settings. If the device location service is disabled, the app explains the requirement and offers to open the system location settings; Android does not allow an application to silently enable the device GPS switch itself.
 
 Prayer reminders use the Android channel `quranx_prayer_adhan_v5` for the visual notification and a native Android alarm/foreground `MediaPlayer` path for the bundled `quranx_adhan.mp3`. This avoids relying on the notification channel to play a long adzan file, which can result in vibration without sound when the channel or notification volume is muted. The Jadwal Sholat screen includes `Uji audio adzan` for an immediate native playback test. Native playback failures are persisted and surfaced in Log Kesalahan when QuranX next opens. Android may still block playback through silent mode, zero alarm/media volume, Do Not Disturb, battery restrictions, or OEM policy; the app cannot override those device controls.
+
+## v1.8.0 Material You refresh (branch feat/material-you-refresh)
+
+- Material You dynamic color (wallpaper) sebagai default, preset warna lama tetap tersedia; transisi halaman FadeForwards, kartu membulat 24dp, tombol/input pill, banner atas Lottie masjid (`assets/lottie/mosque_animation.json`) di Beranda dan Jadwal Sholat, layout dibatasi 880dp di layar lebar.
+- Toolchain: Flutter 3.50.4 (Dart 3.14.4), Gradle 9.5.1, AGP 9.3.1, Kotlin 2.4.21, Java 17, compileSdk minimum 37 (flutter_local_notifications 23.2.0). Kombinasi ini mengikuti template resmi Flutter 3.50 dan rentang fully-compatible Kotlin; Gradle/AGP/Kotlin angka tertinggi sekaligus (9.9.4/9.5.3/2.5.0) melewati batas atas tabel kompatibilitas Kotlin sehingga tidak dipakai. `dynamic_color` dipin 1.8.1 karena 2.x mewajibkan migrasi package `material_ui` terpisah.
+- Release memakai R8 minify + shrinkResources (`android/app/proguard-rules.pro`); workflow GitHub Actions membangun split APK, universal APK, dan AAB release.
+- Error tidak lagi menampilkan stack trace mentah ke user (bug layar Jadwal Sholat saat GPS mati): pesan ramah + aksi pemulihan (buka pengaturan lokasi/aplikasi, coba lagi, cari kota manual); detail teknis hanya di ekspansi "Detail teknis" dan Log kesalahan.
+- Laporan error: setiap error masuk antrean offline dan dikirim otomatis ke `xbibzreal@xbibzofficial.my.id` melalui endpoint HTTPS pengembang bila build memakai `--dart-define=ERROR_REPORT_ENDPOINT=https://...` (endpoint menerima POST JSON {to, subject, body, app, platform, osVersion, context, timestamp} lalu meneruskan ke email). Tanpa endpoint, app tidak mengklaim email terkirim: laporan tetap terantre dan bisa dikirim manual lewat tombol "Kirim laporan via email" (mailto terisi otomatis). Secret tidak pernah ditanam di APK/repo.
+- Adzan sinkron lokasi: pengingat dijadwalkan ulang otomatis saat kota/GPS berubah dan saat nada diganti; alarm native exact (`SCHEDULE_EXACT_ALARM`, fallback inexact bila izin belum diberikan) mengikuti timezone perangkat.
+- Nada adzan bisa dipilih + pratinjau: bawaan Madinah lokal (offline), plus unduhan terverifikasi dari CDN AlAdhan (Ahmad al-Nafees, Hafiz Mustafa Özcan/Turki, Mishary Rashid Alafasy x3, Mansour Al-Zahrani, Karl Jenkins) dan Adzan Indonesia (koleksi adhan-mp3 GitHub). Nada terpilih diunduh sekali ke penyimpanan app dan dipakai pemutar native notifikasi; bila file hilang, kembali ke nada bawaan.
+
+### Tambahan v1.8.0
+
+- Notifikasi persisten "Sedang Menunggu Adzan {HH:mm}" (countdown, tampil di
+  lock screen, vector icon masjid), adzan berbunyi otomatis dengan tombol
+  "Hentikan", full-screen intent + showWhenLocked/turnScreenOn, exact alarm,
+  boot/timezone reschedule, panduan battery optimization + auto-start HyperOS.
+- Trigger update realtime dari GitHub Releases (cek saat buka, resume, dan
+  tiap 15 menit saat app terbuka) tanpa tutup-buka aplikasi.
+- Donate in-app WebView ke https://sociabuzz.com/xbibzofficial/donate dengan
+  redirect pembayaran/deep link e-wallet diteruskan ke aplikasi tujuan.
+- About "Xbibz Official Technology ID" + profil GitHub XbibzOfficial777
+  real-time (cache ETag/TTL 15 menit, offline dari cache terakhir).
+- Cuaca Open-Meteo dari lokasi perangkat/kota terpilih; GPS mati/izin ditolak
+  fallback perkiraan jaringan (IP, dilabeli jelas). Gempa terkini BMKG
+  (autogempa + gempaterkini M5+) detail + gambar shakemap. Ini data gempa
+  yang sudah terjadi, bukan prediksi.
+- Release: R8 full mode, minify, shrinkResources, split per ABI + universal
+  APK + AAB. CI hijau: run 51546360909 (arm64-v8a 28.5MB, universal 67.7MB,
+  AAB 67.3MB, signed release keystore dari GitHub Secrets).

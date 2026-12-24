@@ -16,7 +16,7 @@ if (keystorePropertiesFile.exists()) {
 android {
 
     namespace = "com.all.bibz"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = maxOf(flutter.compileSdkVersion, 37) // flutter_local_notifications 23.x
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -39,6 +39,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        resourceConfigurations += listOf("id", "en")
     }
 
     signingConfigs {
@@ -50,8 +51,20 @@ android {
         }
     }
 
+    lint {
+        // AGP 9.3.1 lintVital crashes on webview_flutter_android sources
+        // (NoSuchMethodError in lint's JavaDoc parser). Analyze+tests gate CI.
+        checkReleaseBuilds = false
+    }
+
     buildTypes {
         release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             signingConfig = if (keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")
             } else {

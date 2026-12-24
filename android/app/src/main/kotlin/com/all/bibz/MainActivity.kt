@@ -75,10 +75,86 @@ class MainActivity : FlutterActivity() {
                             AdhanAlarmScheduler.cancel(this)
                             result.success(null)
                         }
+                        "setAdhanSoundFile" -> {
+                            val path = call.argument<String>("path")
+                            getSharedPreferences(ADHAN_PREFS, MODE_PRIVATE)
+                                .edit()
+                                .apply {
+                                    if (path.isNullOrBlank()) {
+                                        remove("sound_file")
+                                    } else {
+                                        putString("sound_file", path)
+                                    }
+                                }
+                                .apply()
+                            result.success(null)
+                        }
                         "getLastAdhanAudioError" -> result.success(
                             getSharedPreferences(ADHAN_PREFS, MODE_PRIVATE)
                                 .getString("last_error", null),
                         )
+                        "isIgnoringBatteryOptimizations" -> {
+                            val powerManager = getSystemService(
+                                android.os.PowerManager::class.java,
+                            )
+                            result.success(
+                                powerManager.isIgnoringBatteryOptimizations(
+                                    packageName,
+                                ),
+                            )
+                        }
+                        "requestIgnoreBatteryOptimizations" -> {
+                            val intent = android.content.Intent(
+                                android.provider.Settings
+                                    .ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                android.net.Uri.parse("package:$packageName"),
+                            )
+                            startActivity(intent)
+                            result.success(null)
+                        }
+                        "openAutoStartSettings" -> {
+                            // Xiaomi/HyperOS: halaman autostart MIUI.
+                            // OEM lain: jatuh ke pengaturan aplikasi.
+                            val candidates = listOf(
+                                android.content.ComponentName(
+                                    "com.miui.securitycenter",
+                                    "com.miui.permcenter.autostart" +
+                                        ".AutoStartManagementActivity",
+                                ),
+                                android.content.ComponentName(
+                                    "com.miui.securitycenter",
+                                    "com.miui.appmanager" +
+                                        ".ApplicationsDetailsActivity",
+                                ),
+                            )
+                            var opened = false
+                            for (component in candidates) {
+                                try {
+                                    startActivity(
+                                        android.content.Intent().apply {
+                                            this.component = component
+                                            putExtra("package_name", packageName)
+                                        },
+                                    )
+                                    opened = true
+                                    break
+                                } catch (_: Exception) {
+                                    // Coba kandidat berikutnya.
+                                }
+                            }
+                            if (!opened) {
+                                startActivity(
+                                    android.content.Intent(
+                                        android.provider.Settings
+                                            .ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        android.net.Uri.parse(
+                                            "package:$packageName",
+                                        ),
+                                    ),
+                                )
+                            }
+                            result.success(null)
+                        }
                         "clearLastAdhanAudioError" -> {
                             getSharedPreferences(ADHAN_PREFS, MODE_PRIVATE)
                                 .edit()

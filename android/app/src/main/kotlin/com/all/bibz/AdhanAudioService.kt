@@ -18,6 +18,7 @@ class AdhanAudioService : Service() {
         private const val NOTIFICATION_ID = 6901
         private const val PREFS = "quranx_adhan_audio"
         private const val LAST_ERROR = "last_error"
+        const val ACTION_STOP = "com.all.bibz.STOP_ADHAN"
 
         fun start(context: android.content.Context, title: String? = null, body: String? = null) {
             val intent = Intent(context, AdhanAudioService::class.java).apply {
@@ -36,8 +37,18 @@ class AdhanAudioService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            // Tombol "Hentikan" di notifikasi adzan.
+            stopPlayer()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         startForeground(NOTIFICATION_ID, playbackNotification(intent))
         playAdhan()
+        // Perbarui notifikasi "Sedang Menunggu Adzan ..." ke jadwal
+        // berikutnya dari daftar alarm tersimpan yang sama.
+        AdhanAlarmScheduler.refreshWaitingNotification(this)
         return START_NOT_STICKY
     }
 
@@ -45,8 +56,6 @@ class AdhanAudioService : Service() {
         stopPlayer()
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(LAST_ERROR).apply()
         try {
-            val afd = resources.openRawResourceFd(R.raw.quranx_adhan)
-                ?: throw IllegalStateException("Resource quranx_adhan tidak tersedia")
             val mediaPlayer = MediaPlayer()
             mediaPlayer.setAudioAttributes(
                 AudioAttributes.Builder()
@@ -54,12 +63,24 @@ class AdhanAudioService : Service() {
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build(),
             )
-            afd.use { descriptor ->
-                mediaPlayer.setDataSource(
-                    descriptor.fileDescriptor,
-                    descriptor.startOffset,
-                    descriptor.length,
-                )
+            // Nada pilihan user (file hasil unduhan) didahulukan; bila
+            // file hilang/rusak, kembali ke nada bawaan lokal.
+            val soundFile = getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getString("sound_file", null)
+                ?.let { java.io.File(it) }
+                ?.takeIf { it.exists() && it.length() > 0 }
+            if (soundFile != null) {
+                mediaPlayer.setDataSource(soundFile.absolutePath)
+            } else {
+                val afd = resources.openRawResourceFd(R.raw.quranx_adhan)
+                    ?: throw IllegalStateException("Resource quranx_adhan tidak tersedia")
+                afd.use { descriptor ->
+                    mediaPlayer.setDataSource(
+                        descriptor.fileDescriptor,
+                        descriptor.startOffset,
+                        descriptor.length,
+                    )
+                }
             }
             mediaPlayer.setOnPreparedListener {
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(LAST_ERROR).apply()
@@ -113,14 +134,33 @@ class AdhanAudioService : Service() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
         }
+        val stopIntent = Intent(this, AdhanAudioService::class.java).apply {
+            action = ACTION_STOP
+        }
+        val stopPendingIntent = PendingIntent.getService(
+            this,
+            6903,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_adhan)
             .setContentTitle(intent?.getStringExtra("title") ?: "Waktu sholat")
-            .setContentText("Audio adzan sedang diputar")
+            .setContentText(
+                intent?.getStringExtra("body") ?: "Audio adzan sedang diputar",
+            )
             .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setSilent(true)
             .setContentIntent(pendingIntent)
+            .setFullScreenIntent(pendingIntent, true)
+            .addAction(
+                R.drawable.ic_stat_adhan,
+                "Hentikan",
+                stopPendingIntent,
+            )
             .build()
     }
 
@@ -131,9 +171,10 @@ class AdhanAudioService : Service() {
             NotificationChannel(
                 CHANNEL_ID,
                 "Pemutaran audio adzan QuranX",
-                NotificationManager.IMPORTANCE_LOW,
+                NotificationManager.IMPORTANCE_HIGH,
             ).apply {
-                description = "Status pemutaran audio adzan native"
+                description = "Adzan berbunyi — tampil di lock screen, ada tombol Hentikan"
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 setSound(null, null)
                 enableVibration(false)
             },

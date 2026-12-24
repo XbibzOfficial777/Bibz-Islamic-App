@@ -1,3 +1,7 @@
+// Flutter 3.50 menandai material.dart/cupertino.dart deprecated
+// demi package material_ui/cupertino_ui; migrasi itu pekerjaan
+// terpisah, app tetap di Material bawaan untuk rilis ini.
+// ignore_for_file: deprecated_member_use
 import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as developer;
@@ -6,6 +10,7 @@ import 'dart:ui' as ui;
 
 import 'package:background_downloader/background_downloader.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:flutter/services.dart';
@@ -19,10 +24,17 @@ import 'package:geolocator/geolocator.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:url_launcher/url_launcher.dart';
+import 'package:dynamic_color/dynamic_color.dart';
+import 'package:lottie/lottie.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 part 'core/quran_data.dart';
 part 'core/appearance.dart';
 part 'core/diagnostics.dart';
+part 'core/error_reporter.dart';
+part 'services/adhan_catalog.dart';
+part 'services/update_checker.dart';
+part 'services/weather_quake_service.dart';
 part 'services/audio_service.dart';
 part 'services/prayer_service.dart';
 part 'services/download_service.dart';
@@ -38,3 +50,5 @@ part 'screens/diagnostics_screen.dart';
 part 'screens/downloads_screen.dart';
 part 'screens/search_screen.dart';
 part 'screens/prayer_settings_screen.dart';
+part 'screens/donate_about_screen.dart';
+part 'screens/weather_quake_screen.dart';

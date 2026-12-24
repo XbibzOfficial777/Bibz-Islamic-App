@@ -26,7 +26,12 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
   PrayerSchedule? schedule;
   List<PrayerCity> searchResults = const [];
   String? error;
+  Object? errorSource;
   String? locationSearchError;
+  late AdhanVoice selectedVoice;
+  final AudioPlayer previewPlayer = AudioPlayer();
+  String? previewingVoiceId;
+  bool downloadingVoice = false;
   bool loading = false;
   bool scheduling = false;
   bool testingAdhan = false;
@@ -39,6 +44,15 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
   void initState() {
     super.initState();
     reminders = PrayerReminderService(widget.repository.store.preferences);
+    selectedVoice = adhanVoiceById(
+      widget.repository.store.preferences.getString(adhanVoiceIdKey),
+    );
+    previewPlayer.playerStateStream.listen((state) {
+      if (!mounted) return;
+      if (state.processingState == ProcessingState.completed) {
+        setState(() => previewingVoiceId = null);
+      }
+    });
     countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() => now = DateTime.now());
     });
@@ -49,6 +63,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
   void dispose() {
     countdownTimer?.cancel();
     searchDebounce?.cancel();
+    previewPlayer.dispose();
     locationController.dispose();
     api.dispose();
     super.dispose();
@@ -113,16 +128,19 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
     setState(() {
       loading = true;
       error = null;
+      errorSource = null;
       schedule = null;
     });
     try {
       final city = await gps.resolveCity(api);
       await _selectCity(city);
     } catch (value, stack) {
+      DiagnosticLog.record(value, stack, context: 'prayer.gps');
       if (!mounted) return;
       setState(() {
         loading = false;
-        error = DiagnosticLog.record(value, stack, context: 'prayer.gps');
+        error = friendlyErrorMessage(value);
+        errorSource = value;
       });
       await _showLocationRecovery(value);
     }
@@ -161,11 +179,8 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
       setState(() {
         searchingLocations = false;
         searchResults = const [];
-        locationSearchError = DiagnosticLog.record(
-          value,
-          stack,
-          context: 'prayer.location_search',
-        );
+        DiagnosticLog.record(value, stack, context: 'prayer.location_search');
+        locationSearchError = friendlyErrorMessage(value);
       });
     }
   }
@@ -181,6 +196,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
       locationSearchError = null;
       loading = true;
       error = null;
+      errorSource = null;
       schedule = null;
     });
     try {
@@ -196,15 +212,18 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
         loading = false;
         now = DateTime.now();
       });
+      // Lokasi berubah: jadwalkan ulang adzan agar selalu sinkron
+      // dengan kota terpilih + timezone perangkat.
+      if (reminders.remindersEnabled) {
+        unawaited(_rescheduleQuietly(cityId));
+      }
     } catch (value, stack) {
+      DiagnosticLog.record(value, stack, context: 'prayer.schedule.$cityId');
       if (!mounted) return;
       setState(() {
         loading = false;
-        error = DiagnosticLog.record(
-          value,
-          stack,
-          context: 'prayer.schedule.$cityId',
-        );
+        error = friendlyErrorMessage(value);
+        errorSource = value;
       });
     }
   }
@@ -219,14 +238,16 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
         );
       }
     } catch (value, stack) {
+      DiagnosticLog.record(
+        value,
+        stack,
+        context: 'prayer.notification_sound_test',
+      );
       if (mounted) {
-        setState(
-          () => error = DiagnosticLog.record(
-            value,
-            stack,
-            context: 'prayer.notification_sound_test',
-          ),
-        );
+        setState(() {
+          error = friendlyErrorMessage(value);
+          errorSource = value;
+        });
       }
     } finally {
       if (mounted) setState(() => testingAdhan = false);
@@ -245,18 +266,233 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
         );
       }
     } catch (value, stack) {
+      DiagnosticLog.record(
+        value,
+        stack,
+        context: 'prayer.schedule_notifications',
+      );
       if (mounted) {
-        setState(
-          () => error = DiagnosticLog.record(
-            value,
-            stack,
-            context: 'prayer.schedule_notifications',
-          ),
-        );
+        setState(() {
+          error = friendlyErrorMessage(value);
+          errorSource = value;
+        });
       }
     } finally {
       if (mounted) setState(() => scheduling = false);
     }
+  }
+
+  Future<void> _rescheduleQuietly(int cityId) async {
+    try {
+      await reminders.scheduleSevenDays(api, cityId);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Pengingat adzan disesuaikan dengan lokasi baru.'),
+          ),
+        );
+      }
+    } catch (value, stack) {
+      DiagnosticLog.record(value, stack, context: 'prayer.auto_reschedule');
+    }
+  }
+
+  Future<void> _previewVoice(AdhanVoice voice) async {
+    if (previewingVoiceId == voice.id) {
+      await previewPlayer.stop();
+      if (mounted) setState(() => previewingVoiceId = null);
+      return;
+    }
+    try {
+      await previewPlayer.stop();
+      if (voice.isBundled) {
+        await previewPlayer.setAsset(voice.assetPath!);
+      } else {
+        await previewPlayer.setUrl(voice.url!);
+      }
+      if (!mounted) return;
+      setState(() => previewingVoiceId = voice.id);
+      await previewPlayer.play();
+    } catch (value, stack) {
+      DiagnosticLog.record(value, stack, context: 'prayer.adhan_preview');
+      if (mounted) {
+        setState(() {
+          previewingVoiceId = null;
+          error = 'Pratinjau nada gagal diputar. Periksa koneksi internet.';
+          errorSource = value;
+        });
+      }
+    }
+  }
+
+  Future<void> _selectVoice(AdhanVoice voice) async {
+    if (downloadingVoice) return;
+    setState(() => downloadingVoice = true);
+    try {
+      final preferences = widget.repository.store.preferences;
+      if (voice.isBundled) {
+        await reminders.setAdhanSoundFile(null);
+        await preferences.remove(adhanVoiceFileKey);
+      } else {
+        final file = await downloadAdhanVoice(voice);
+        await reminders.setAdhanSoundFile(file.path);
+        await preferences.setString(adhanVoiceFileKey, file.path);
+      }
+      await preferences.setString(adhanVoiceIdKey, voice.id);
+      if (!mounted) return;
+      setState(() => selectedVoice = voice);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Nada adzan: ${voice.name}')));
+      // Nada berubah: jadwalkan ulang agar alarm native memakai nada baru.
+      final city = selectedCity;
+      if (city != null && reminders.remindersEnabled) {
+        final cityId = int.tryParse(city.id);
+        if (cityId != null) unawaited(_rescheduleQuietly(cityId));
+      }
+    } catch (value, stack) {
+      DiagnosticLog.record(value, stack, context: 'prayer.adhan_select');
+      if (mounted) {
+        setState(() {
+          error = friendlyErrorMessage(value);
+          errorSource = value;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => downloadingVoice = false);
+    }
+  }
+
+  Widget _errorCard(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final source = errorSource;
+    return Card(
+      color: scheme.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.location_off_outlined,
+                  color: scheme.onErrorContainer,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    error!,
+                    style: TextStyle(color: scheme.onErrorContainer),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (source is GpsServiceDisabledException)
+                  FilledButton.tonalIcon(
+                    onPressed: () => Geolocator.openLocationSettings(),
+                    icon: const Icon(Icons.settings_outlined),
+                    label: const Text('Buka pengaturan lokasi'),
+                  ),
+                if (source is GpsPermissionDeniedException &&
+                    source.permanentlyDenied)
+                  FilledButton.tonalIcon(
+                    onPressed: () => Geolocator.openAppSettings(),
+                    icon: const Icon(Icons.settings_outlined),
+                    label: const Text('Buka pengaturan aplikasi'),
+                  ),
+                FilledButton.tonalIcon(
+                  onPressed: loading ? null : _useGps,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Coba lagi'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const DiagnosticsScreen(),
+                    ),
+                  ),
+                  child: const Text('Lihat log'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _adhanVoicePicker(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: Row(
+                children: [
+                  Icon(Icons.library_music_outlined, color: scheme.primary),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Nada adzan',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  if (downloadingVoice) ...[
+                    const SizedBox(width: 12),
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                'Ketuk nada untuk memakainya di pengingat sholat. '
+                'Tombol putar untuk pratinjau.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+            for (final voice in adhanVoices)
+              ListTile(
+                leading: Icon(
+                  selectedVoice.id == voice.id
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                  color: selectedVoice.id == voice.id
+                      ? scheme.primary
+                      : scheme.onSurfaceVariant,
+                ),
+                title: Text(voice.name),
+                subtitle: Text(voice.origin),
+                trailing: IconButton(
+                  tooltip: previewingVoiceId == voice.id
+                      ? 'Berhenti'
+                      : 'Pratinjau ${voice.name}',
+                  icon: Icon(
+                    previewingVoiceId == voice.id
+                        ? Icons.stop_circle_outlined
+                        : Icons.play_circle_outline,
+                  ),
+                  onPressed: () => _previewVoice(voice),
+                ),
+                onTap: downloadingVoice ? null : () => _selectVoice(voice),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   PrayerMoment? _nextPrayer() {
@@ -266,104 +502,199 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Jadwal Sholat')),
-    body: ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        const Text('Lokasi'),
-        const SizedBox(height: 8),
-        FilledButton.icon(
-          onPressed: loading ? null : _useGps,
-          icon: const Icon(Icons.my_location),
-          label: Text(loading ? 'Memperbarui…' : 'Perbarui Lokasi'),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: locationController,
-          textInputAction: TextInputAction.search,
-          decoration: const InputDecoration(
-            labelText: 'Cari kota atau kabupaten',
-            prefixIcon: Icon(Icons.search),
-          ),
-          onChanged: _onLocationQueryChanged,
-        ),
-        if (searchingLocations)
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: LinearProgressIndicator(),
-          ),
-        if (locationSearchError != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              locationSearchError!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ),
-        if (searchResults.isNotEmpty)
-          Card(
-            child: Column(
-              children: searchResults
-                  .map(
-                    (city) => ListTile(
-                      title: Text(city.name),
-                      leading: const Icon(Icons.location_city_outlined),
-                      onTap: () => _selectCity(city),
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Jadwal Sholat')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 880),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            children: [
+              _MosqueBanner(
+                savedCityName: selectedCity?.name,
+                onOpenPrayer: _useGps,
+              ),
+              const SizedBox(height: 20),
+              Text('Lokasi', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: loading ? null : _useGps,
+                icon: loading
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.my_location),
+                label: Text(loading ? 'Memperbarui…' : 'Perbarui Lokasi'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: locationController,
+                textInputAction: TextInputAction.search,
+                decoration: const InputDecoration(
+                  labelText: 'Cari kota atau kabupaten',
+                  prefixIcon: Icon(Icons.search),
+                ),
+                onChanged: _onLocationQueryChanged,
+              ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: Column(
+                  children: [
+                    if (searchingLocations)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 12),
+                        child: LinearProgressIndicator(),
+                      ),
+                    if (locationSearchError != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Row(
+                          children: [
+                            Icon(Icons.cloud_off_outlined, color: scheme.error),
+                            const SizedBox(width: 10),
+                            Expanded(child: Text(locationSearchError!)),
+                          ],
+                        ),
+                      ),
+                    if (searchResults.isNotEmpty)
+                      Card(
+                        child: Column(
+                          children: searchResults
+                              .map(
+                                (city) => ListTile(
+                                  title: Text(city.name),
+                                  leading: const Icon(
+                                    Icons.location_city_outlined,
+                                  ),
+                                  trailing: const Icon(Icons.chevron_right),
+                                  onTap: () => _selectCity(city),
+                                ),
+                              )
+                              .toList(),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 12),
+                _errorCard(context),
+              ],
+              if (selectedCity != null) ...[
+                const SizedBox(height: 20),
+                Text(
+                  selectedCity!.name,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                if (schedule != null) ...[
+                  Text(
+                    '${schedule!.regionName} • ${schedule!.date.toIso8601String().substring(0, 10)}',
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 12),
+                  _PrayerCountdown(moment: _nextPrayer(), now: now),
+                  const SizedBox(height: 12),
+                  Card(
+                    child: Column(
+                      children: _notificationPrayerNames
+                          .map((name) => _PrayerTimeRow(name: name))
+                          .toList(),
                     ),
-                  )
-                  .toList(),
-            ),
+                  ),
+                  _adhanVoicePicker(context),
+                  FilledButton.icon(
+                    onPressed: scheduling ? null : _scheduleReminders,
+                    icon: const Icon(Icons.notifications_active_outlined),
+                    label: Text(
+                      scheduling
+                          ? 'Menjadwalkan…'
+                          : 'Aktifkan notifikasi sholat',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: testingAdhan ? null : _testAdhan,
+                    icon: const Icon(Icons.volume_up_outlined),
+                    label: Text(testingAdhan ? 'Mengirim…' : 'Uji audio adzan'),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Pengingat mengikuti kota terpilih dan timezone '
+                    'perangkat, dan dijadwalkan ulang otomatis saat '
+                    'lokasi atau nada adzan berubah. Notifikasi '
+                    '"Sedang Menunggu Adzan" tampil di lock screen, dan '
+                    'saat waktunya adzan pilihanmu berbunyi dengan '
+                    'tombol Hentikan.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 12),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.battery_saver_outlined,
+                                color: scheme.primary,
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                'Agar adzan tidak telat',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Android dan HyperOS bisa membunuh app di '
+                            'latar. Izinkan QuranX berjalan tanpa batas '
+                            'baterai dan aktifkan auto-start supaya alarm '
+                            'adzan tetap tepat waktu setelah reboot.',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              FilledButton.tonalIcon(
+                                onPressed: () => reminders
+                                    .requestIgnoreBatteryOptimizations(),
+                                icon: const Icon(Icons.bolt_outlined),
+                                label: const Text('Izinkan latar belakang'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () =>
+                                    reminders.openAutoStartSettings(),
+                                icon: const Icon(Icons.restart_alt_outlined),
+                                label: const Text(
+                                  'Auto-start (Xiaomi/HyperOS)',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ],
           ),
-        if (error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Text(
-              error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ),
-        if (selectedCity != null) ...[
-          const SizedBox(height: 16),
-          Text(
-            selectedCity!.name,
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          if (schedule != null) ...[
-            Text(
-              '${schedule!.regionName} • ${schedule!.date.toIso8601String().substring(0, 10)}',
-            ),
-            const SizedBox(height: 8),
-            _PrayerCountdown(moment: _nextPrayer(), now: now),
-            Card(
-              child: Column(
-                children: _notificationPrayerNames
-                    .map((name) => _PrayerTimeRow(name: name))
-                    .toList(),
-              ),
-            ),
-            FilledButton.icon(
-              onPressed: scheduling ? null : _scheduleReminders,
-              icon: const Icon(Icons.notifications_active_outlined),
-              label: Text(
-                scheduling ? 'Menjadwalkan…' : 'Aktifkan notifikasi sholat',
-              ),
-            ),
-            OutlinedButton.icon(
-              onPressed: testingAdhan ? null : _testAdhan,
-              icon: const Icon(Icons.volume_up_outlined),
-              label: Text(testingAdhan ? 'Mengirim…' : 'Uji audio adzan'),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Notifikasi memakai audio adzan.',
-              style: TextStyle(fontSize: 12),
-            ),
-          ],
-        ],
-      ],
-    ),
-  );
+        ),
+      ),
+    );
+  }
 }
 
 class PrayerMoment {
