@@ -78,7 +78,12 @@ jobs:
           pub-cache: true
 
       - name: Install Android SDK components
-        uses: android-actions/setup-android@v3
+        # setup-android@v3 rusak di cmdline-tools 16 (paket 'tools' hilang);
+        # runner sudah punya Android SDK, cukup terima lisensi + platform 37.
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;36.0.0" || true
+          ls "$ANDROID_HOME/platforms" || true
 
       - name: Install dependencies
         run: flutter pub get
