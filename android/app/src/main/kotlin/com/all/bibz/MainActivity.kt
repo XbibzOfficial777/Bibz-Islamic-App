@@ -331,10 +331,10 @@ class MainActivity : FlutterActivity() {
     }
 
     /** Buka installer Android untuk APK update yang sudah terunduh.
-     *  false bila izin install belum diberikan (pengaturan dibuka). */
-    private fun installApk(path: String): Boolean {
+     *  Hasil: started | permission | not_found | no_installer | failed. */
+    private fun installApk(path: String): String {
         val file = File(path)
-        require(file.exists()) { "APK update tidak ditemukan" }
+        if (!file.exists() || file.length() == 0L) return "not_found"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             !packageManager.canRequestPackageInstalls()
         ) {
@@ -343,19 +343,31 @@ class MainActivity : FlutterActivity() {
                 android.net.Uri.parse("package:$packageName"),
             )
             startActivity(settings)
-            return false
+            return "permission"
         }
-        val uri = androidx.core.content.FileProvider.getUriForFile(
-            this,
-            "$packageName.fileprovider",
-            file,
-        )
+        val uri = try {
+            androidx.core.content.FileProvider.getUriForFile(
+                this,
+                "$packageName.fileprovider",
+                file,
+            )
+        } catch (error: IllegalArgumentException) {
+            // Berkas di luar root FileProvider (bug lokasi lama).
+            return "failed"
+        }
         val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
             addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
             addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        startActivity(intent)
-        return true
+        if (packageManager.resolveActivity(intent, 0) == null) {
+            return "no_installer"
+        }
+        return try {
+            startActivity(intent)
+            "started"
+        } catch (error: Exception) {
+            "failed"
+        }
     }
 }
