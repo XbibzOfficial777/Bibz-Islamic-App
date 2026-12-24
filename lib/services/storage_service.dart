@@ -11,9 +11,10 @@ String formatBytes(int bytes) {
     value /= 1024;
     unit = next;
   }
-  final text = value >= 100
+  var text = value >= 100
       ? value.round().toString()
       : value.toStringAsFixed(1).replaceAll('.', ',');
+  if (text.endsWith(',0')) text = text.substring(0, text.length - 2);
   return '$text $unit';
 }
 
@@ -361,12 +362,21 @@ class StorageManager {
       case StorageKind.quran:
         final number = int.tryParse(key);
         if (number == null) return 0;
-        await downloads.removeSurah(number);
+        await _prefs.remove('surah_$number');
+        final support = await _supportDir();
+        final jsonFile = File(
+          '${support.path}/quranx/quran/surah_$number.json',
+        );
+        if (await jsonFile.exists()) await jsonFile.delete();
+        downloads.refresh();
         return entry.bytes;
       case StorageKind.audio:
         final number = int.tryParse(key);
         if (number == null) return 0;
-        await downloads.removeAudio(number);
+        final file = downloads.audioFile(number);
+        if (file != null && await file.exists()) await file.delete();
+        await _prefs.remove('audio_path_$number');
+        downloads.refresh();
         return entry.bytes;
       case StorageKind.adhan:
         final support = await _supportDir();
