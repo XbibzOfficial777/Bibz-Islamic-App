@@ -274,7 +274,8 @@ void main() {
     await tester.scrollUntilVisible(find.text('Detail teknis'), 200);
     expect(find.text('Detail teknis'), findsOneWidget);
     await tester.tap(find.text('Detail teknis'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.textContaining('visible diagnostics warning'), findsWidgets);
     await tester.scrollUntilVisible(find.text('Kirim laporan via email'), 200);
     expect(find.text('Kirim laporan via email'), findsOneWidget);
@@ -291,7 +292,8 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(ErrorDetailsView), findsOneWidget);
     expect(find.text('full stack trace'), findsNothing);
     await tester.scrollUntilVisible(find.text('Kirim laporan via email'), 200);
