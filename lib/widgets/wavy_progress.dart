@@ -225,16 +225,18 @@ class _WavyCircularPainter extends CustomPainter {
     final center = Offset(size.width / 2, size.height / 2);
     final scale = size.shortestSide / 40;
     final baseRadius = size.shortestSide / 2 - 3.5 * scale;
-    final stroke = size.shortestSide < 24 ? 2.0 : 3.0;
+    final small = size.shortestSide < 24;
+    final stroke = small ? 2.0 : 3.0;
     // Amplitudo kecil agar ring tetap terbaca sebagai lingkaran,
     // gelombang lembut mengelilinginya seperti M3 Expressive.
-    // Tanpa track/ghost circle di belakangnya.
-    final amplitude = 0.9 * scale;
+    // Ukuran tombol: amplitudo lebih halus + gelombang lebih sedikit
+    // agar tidak terlihat seperti coretan. Tanpa ghost circle.
+    final amplitude = small ? 0.45 * (size.shortestSide / 18) : 0.9 * scale;
 
     final path = Path();
     final startAngle = phase * 2 * math.pi - math.pi / 2;
     const sweep = math.pi * 1.67;
-    const waves = 7;
+    final waves = small ? 5 : 7;
     const steps = 180;
     for (var i = 0; i <= steps; i++) {
       final t = i / steps;
