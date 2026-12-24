@@ -180,7 +180,10 @@ class _AboutScreenState extends State<AboutScreen> {
                         backgroundColor: scheme.primaryContainer,
                         backgroundImage:
                             value != null && value.avatarUrl.isNotEmpty
-                            ? NetworkImage(value.avatarUrl)
+                            ? ResizeImage(
+                                NetworkImage(value.avatarUrl),
+                                width: 160,
+                              )
                             : null,
                         child: value == null || value.avatarUrl.isEmpty
                             ? const Icon(Icons.person_outline, size: 36)

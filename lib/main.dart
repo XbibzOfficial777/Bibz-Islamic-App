@@ -27,6 +27,9 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:lottie/lottie.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:device_info_plus/device_info_plus.dart';
+import 'package:crypto/crypto.dart' as crypto;
 
 part 'core/quran_data.dart';
 part 'core/appearance.dart';

@@ -1,21 +1,46 @@
 part of '../main.dart';
 
-const appVersion = '1.8.1';
+const appVersion = '1.8.2';
 const _updateRepo = 'XbibzOfficial777/Bibz-Islamic-App';
+
+class UpdateAsset {
+  const UpdateAsset({
+    required this.name,
+    required this.url,
+    required this.size,
+  });
+  final String name;
+  final String url;
+  final int size;
+  factory UpdateAsset.fromJson(Map<String, dynamic> json) => UpdateAsset(
+    name: json['name'] as String? ?? '',
+    url: json['browser_download_url'] as String? ?? '',
+    size: (json['size'] as num?)?.toInt() ?? 0,
+  );
+}
 
 class AppUpdate {
   const AppUpdate({
     required this.version,
     required this.releaseUrl,
     required this.notes,
+    required this.assets,
   });
-
   final String version;
   final String releaseUrl;
+
+  /// Changelog Markdown dari body GitHub Release.
   final String notes;
+  final List<UpdateAsset> assets;
+
+  UpdateAsset? get checksumAsset {
+    for (final asset in assets) {
+      if (asset.name == 'SHA256SUMS.txt') return asset;
+    }
+    return null;
+  }
 }
 
-/// Bandingkan versi semver sederhana "1.8.0" vs "v1.9.0".
 int compareVersions(String a, String b) {
   List<int> parts(String value) => value
       .replaceFirst(RegExp(r'^v'), '')
@@ -32,12 +57,378 @@ int compareVersions(String a, String b) {
   return 0;
 }
 
-/// Cek update realtime dari GitHub Releases repo ini. Dipanggil berkala
-/// saat app terbuka dan setiap app kembali ke foreground, jadi prompt
-/// update muncul tanpa tutup-buka aplikasi.
+const _abiAssetNames = <String, String>{
+  'arm64-v8a': 'quranx-arm64-release.apk',
+  'armeabi-v7a': 'quranx-armv7-release.apk',
+  'x86_64': 'quranx-x86_64-release.apk',
+};
+
+/// APK sesuai arsitektur perangkat sendiri; universal hanya fallback.
+UpdateAsset? selectUpdateAsset(
+  List<UpdateAsset> assets,
+  List<String> supportedAbis,
+) {
+  for (final abi in supportedAbis) {
+    final wanted = _abiAssetNames[abi];
+    if (wanted == null) continue;
+    for (final asset in assets) {
+      if (asset.name == wanted) return asset;
+    }
+  }
+  for (final asset in assets) {
+    if (asset.name == 'quranx-universal-release.apk') return asset;
+  }
+  return null;
+}
+
+Map<String, String> parseSha256Sums(String text) {
+  final result = <String, String>{};
+  for (final line in text.split('\n')) {
+    final match = RegExp(r'^([0-9a-fA-F]{64})\s+\*?(.+)$')
+        .firstMatch(line.trim());
+    if (match != null) {
+      result[match.group(2)!.trim()] = match.group(1)!.toLowerCase();
+    }
+  }
+  return result;
+}
+
+double downloadProgress(int downloaded, int total) {
+  if (total <= 0) return 0;
+  return (downloaded / total).clamp(0.0, 1.0);
+}
+
+enum ResumeDecision { append, restart }
+
+/// 206 = server menghormati Range, lanjutkan dari byte terakhir.
+ResumeDecision decideResume(int statusCode, int existingBytes) {
+  if (existingBytes > 0 && statusCode == 206) return ResumeDecision.append;
+  return ResumeDecision.restart;
+}
+
+/// File selesai + utuh = siap dipasang, jangan unduh ulang.
+bool isReadyToInstall({
+  required int fileBytes,
+  required int expectedBytes,
+  required String? expectedSha256,
+  required String? actualSha256,
+}) {
+  if (fileBytes <= 0) return false;
+  if (expectedBytes > 0 && fileBytes != expectedBytes) return false;
+  if (expectedSha256 != null &&
+      actualSha256 != null &&
+      expectedSha256.toLowerCase() != actualSha256.toLowerCase()) {
+    return false;
+  }
+  return true;
+}
+
+enum UpdatePhase { available, downloading, readyToInstall, failed }
+
+class UpdateDownloadState {
+  const UpdateDownloadState({
+    required this.phase,
+    required this.downloaded,
+    required this.total,
+    this.filePath,
+    this.error,
+  });
+  final UpdatePhase phase;
+  final int downloaded;
+  final int total;
+  final String? filePath;
+  final String? error;
+  double get progress => downloadProgress(downloaded, total);
+  int get percent => (progress * 100).round();
+}
+
+/// Unduh APK update: resume HTTP Range, persentase nyata, verifikasi
+/// SHA256, state siap-pasang dipertahankan. Selesai tidak diunduh
+/// ulang; package rusak dihapus dan diulang dari 0%.
+class UpdateDownloader {
+  UpdateDownloader({
+    required this.preferences,
+    http.Client? client,
+    Future<Directory> Function()? directoryProvider,
+  }) : _client = client ?? http.Client(),
+       _directoryProvider =
+           directoryProvider ?? getApplicationDocumentsDirectory;
+
+  final SharedPreferences preferences;
+  final http.Client _client;
+  final Future<Directory> Function() _directoryProvider;
+
+  static const _stateKey = 'update_download_state_v1';
+  static const _installChannel = MethodChannel('quranx/updater');
+
+  Future<Directory> _updateDir() async {
+    final root = await _directoryProvider();
+    final dir = Directory('${root.path}/updates');
+    await dir.create(recursive: true);
+    return dir;
+  }
+
+  Map<String, dynamic>? _savedState() {
+    final raw = preferences.getString(_stateKey);
+    if (raw == null) return null;
+    try {
+      return Map<String, dynamic>.from(jsonDecode(raw) as Map);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _saveState(Map<String, dynamic> state) =>
+      preferences.setString(_stateKey, jsonEncode(state));
+
+  Future<String?> _sha256Of(File file) async {
+    if (!await file.exists()) return null;
+    final digest = await crypto.sha256.bind(file.openRead()).first;
+    return digest.toString();
+  }
+
+  Future<String?> _expectedSha(AppUpdate update, UpdateAsset asset) async {
+    final checksum = update.checksumAsset;
+    if (checksum == null) return null;
+    try {
+      final response = await _client
+          .get(Uri.parse(checksum.url))
+          .timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) return null;
+      return parseSha256Sums(response.body)[asset.name];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<UpdateDownloadState> currentState(
+    AppUpdate update,
+    UpdateAsset asset,
+  ) async {
+    final dir = await _updateDir();
+    final file = File('${dir.path}/${asset.name}');
+    final part = File('${file.path}.part');
+    final saved = _savedState();
+    final sameRelease =
+        saved?['version'] == update.version && saved?['asset'] == asset.name;
+    if (sameRelease && await file.exists()) {
+      final bytes = await file.length();
+      final expectedSha = saved?['sha256'] as String?;
+      final actualSha = expectedSha == null ? null : await _sha256Of(file);
+      if (isReadyToInstall(
+        fileBytes: bytes,
+        expectedBytes: asset.size,
+        expectedSha256: expectedSha,
+        actualSha256: actualSha,
+      )) {
+        return UpdateDownloadState(
+          phase: UpdatePhase.readyToInstall,
+          downloaded: bytes,
+          total: asset.size,
+          filePath: file.path,
+        );
+      }
+      await file.delete().catchError((_) => file);
+      await preferences.remove(_stateKey);
+      return UpdateDownloadState(
+        phase: UpdatePhase.available,
+        downloaded: 0,
+        total: asset.size,
+      );
+    }
+    if (sameRelease && await part.exists()) {
+      final bytes = await part.length();
+      if (bytes > 0 && (asset.size == 0 || bytes < asset.size)) {
+        return UpdateDownloadState(
+          phase: UpdatePhase.available,
+          downloaded: bytes,
+          total: asset.size,
+        );
+      }
+    }
+    return UpdateDownloadState(
+      phase: UpdatePhase.available,
+      downloaded: 0,
+      total: asset.size,
+    );
+  }
+
+  Future<UpdateDownloadState> download(
+    AppUpdate update,
+    UpdateAsset asset, {
+    required void Function(UpdateDownloadState state) onProgress,
+  }) async {
+    final initial = await currentState(update, asset);
+    if (initial.phase == UpdatePhase.readyToInstall) {
+      onProgress(initial);
+      return initial;
+    }
+    final dir = await _updateDir();
+    final file = File('${dir.path}/${asset.name}');
+    final part = File('${file.path}.part');
+    final expectedSha = await _expectedSha(update, asset);
+
+    for (var attempt = 0; attempt < 2; attempt++) {
+      var existing = await part.exists() ? await part.length() : 0;
+      if (asset.size > 0 && existing >= asset.size) {
+        await part.rename(file.path);
+        existing = 0;
+        final verified = await _verifyFinal(
+          update,
+          asset,
+          file,
+          expectedSha,
+          onProgress,
+        );
+        if (verified != null) return verified;
+        continue;
+      }
+      final request = http.Request('GET', Uri.parse(asset.url));
+      if (existing > 0) request.headers['range'] = 'bytes=$existing-';
+      final response = await _client
+          .send(request)
+          .timeout(const Duration(seconds: 30));
+      if (response.statusCode != 200 && response.statusCode != 206) {
+        throw HttpException(
+          'Unduhan update gagal: HTTP ${response.statusCode}',
+        );
+      }
+      final decision = decideResume(response.statusCode, existing);
+      var downloaded = decision == ResumeDecision.append ? existing : 0;
+      final total = asset.size > 0
+          ? asset.size
+          : downloaded + (response.contentLength ?? 0);
+      final sink = part.openWrite(
+        mode: decision == ResumeDecision.append
+            ? FileMode.append
+            : FileMode.write,
+      );
+      var lastSaved = downloaded;
+      try {
+        await for (final chunk in response.stream) {
+          sink.add(chunk);
+          downloaded += chunk.length;
+          onProgress(
+            UpdateDownloadState(
+              phase: UpdatePhase.downloading,
+              downloaded: downloaded,
+              total: total,
+            ),
+          );
+          if (downloaded - lastSaved >= 512 * 1024) {
+            lastSaved = downloaded;
+            await _saveState({
+              'version': update.version,
+              'asset': asset.name,
+              'downloaded': downloaded,
+              'total': total,
+              'sha256': expectedSha,
+              'complete': false,
+            });
+          }
+        }
+        await sink.flush();
+      } finally {
+        await sink.close();
+      }
+      if (total > 0 && downloaded < total) {
+        await _saveState({
+          'version': update.version,
+          'asset': asset.name,
+          'downloaded': downloaded,
+          'total': total,
+          'sha256': expectedSha,
+          'complete': false,
+        });
+        final paused = UpdateDownloadState(
+          phase: UpdatePhase.failed,
+          downloaded: downloaded,
+          total: total,
+          error: 'Unduhan terjeda. Ketuk Lanjutkan untuk meneruskan.',
+        );
+        onProgress(paused);
+        return paused;
+      }
+      await part.rename(file.path);
+      final verified = await _verifyFinal(
+        update,
+        asset,
+        file,
+        expectedSha,
+        onProgress,
+      );
+      if (verified != null) return verified;
+    }
+    final failed = UpdateDownloadState(
+      phase: UpdatePhase.failed,
+      downloaded: 0,
+      total: asset.size,
+      error: 'Package update rusak dan sudah dihapus. Coba unduh lagi.',
+    );
+    onProgress(failed);
+    return failed;
+  }
+
+  Future<UpdateDownloadState?> _verifyFinal(
+    AppUpdate update,
+    UpdateAsset asset,
+    File file,
+    String? expectedSha,
+    void Function(UpdateDownloadState state) onProgress,
+  ) async {
+    final bytes = await file.exists() ? await file.length() : 0;
+    final actualSha = expectedSha == null ? null : await _sha256Of(file);
+    if (!isReadyToInstall(
+      fileBytes: bytes,
+      expectedBytes: asset.size,
+      expectedSha256: expectedSha,
+      actualSha256: actualSha,
+    )) {
+      await file.delete().catchError((_) => file);
+      await preferences.remove(_stateKey);
+      onProgress(
+        UpdateDownloadState(
+          phase: UpdatePhase.downloading,
+          downloaded: 0,
+          total: asset.size,
+        ),
+      );
+      return null;
+    }
+    await _saveState({
+      'version': update.version,
+      'asset': asset.name,
+      'downloaded': bytes,
+      'total': asset.size,
+      'sha256': expectedSha,
+      'complete': true,
+    });
+    final ready = UpdateDownloadState(
+      phase: UpdatePhase.readyToInstall,
+      downloaded: bytes,
+      total: asset.size,
+      filePath: file.path,
+    );
+    onProgress(ready);
+    return ready;
+  }
+
+  /// Buka installer Android. false = izin install belum diberikan,
+  /// pengaturan izin dibuka untuk user.
+  Future<bool> install(String filePath) async {
+    final result = await _installChannel.invokeMethod<bool>('installApk', {
+      'path': filePath,
+    });
+    return result ?? false;
+  }
+
+  void dispose() => _client.close();
+}
+
+/// Cek update realtime dari GitHub Releases: berkala saat app terbuka
+/// dan setiap kembali ke foreground, tanpa tutup-buka aplikasi.
 class UpdateChecker {
   UpdateChecker({http.Client? client}) : _client = client ?? http.Client();
-
   final http.Client _client;
   String? _lastNotifiedVersion;
 
@@ -64,9 +455,12 @@ class UpdateChecker {
             body['html_url'] as String? ??
             'https://github.com/$_updateRepo/releases',
         notes: (body['body'] as String? ?? '').trim(),
+        assets: [
+          for (final item in (body['assets'] as List? ?? const []))
+            UpdateAsset.fromJson(Map<String, dynamic>.from(item as Map)),
+        ],
       );
     } catch (_) {
-      // Offline / belum ada release: diam, dicoba lagi pada cek berikut.
       return null;
     }
   }

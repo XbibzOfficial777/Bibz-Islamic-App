@@ -353,7 +353,7 @@ class _WeatherQuakeScreenState extends State<WeatherQuakeScreen> {
                   child: Image.network(
                     value.shakemapUrl,
                     fit: BoxFit.cover,
-                    cacheWidth: 880,
+                    cacheWidth: 720,
                     loadingBuilder: (context, child, progress) =>
                         progress == null
                         ? child
