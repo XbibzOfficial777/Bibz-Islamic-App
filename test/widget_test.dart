@@ -1,3 +1,7 @@
+// Flutter 3.50 menandai material.dart/cupertino.dart deprecated
+// demi package material_ui/cupertino_ui; migrasi itu pekerjaan
+// terpisah, app tetap di Material bawaan untuk rilis ini.
+// ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
