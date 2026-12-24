@@ -271,11 +271,13 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     // Detail teknis dilipat secara default (tidak memenuhi layar).
+    await tester.scrollUntilVisible(find.text('Detail teknis'), 200);
     expect(find.text('Detail teknis'), findsOneWidget);
-    expect(find.text('Kirim laporan via email'), findsOneWidget);
     await tester.tap(find.text('Detail teknis'));
     await tester.pumpAndSettle();
     expect(find.textContaining('visible diagnostics warning'), findsWidgets);
+    await tester.scrollUntilVisible(find.text('Kirim laporan via email'), 200);
+    expect(find.text('Kirim laporan via email'), findsOneWidget);
   });
 
   testWidgets('error details exposes copy and report actions', (
@@ -292,10 +294,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ErrorDetailsView), findsOneWidget);
     expect(find.text('full stack trace'), findsNothing);
-    await tester.drag(find.byType(ListView), const Offset(0, -500));
-    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Kirim laporan via email'), 200);
     expect(find.text('Kirim laporan via email'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Copy Full Error Log'), 200);
     expect(find.text('Copy Full Error Log'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Report Issue'), 200);
     expect(find.text('Report Issue'), findsOneWidget);
   });
 
