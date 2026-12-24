@@ -809,7 +809,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _quranTab(BuildContext context) => ListView.builder(
     padding: const EdgeInsets.all(12),
-    cacheExtent: 600,
+    scrollCacheExtent: const ScrollCacheExtent.pixels(600),
     itemCount: surahCatalog.length + 1,
     itemBuilder: (context, index) {
       if (index == 0) {
