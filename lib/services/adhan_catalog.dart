@@ -98,10 +98,7 @@ AdhanVoice adhanVoiceById(String? id) => adhanVoices.firstWhere(
 
 /// Unduh nada pilihan ke penyimpanan app dan daftarkan ke pemutar
 /// native (AdhanAudioService) agar notifikasi memakai nada ini.
-Future<File> downloadAdhanVoice(
-  AdhanVoice voice, {
-  http.Client? client,
-}) async {
+Future<File> downloadAdhanVoice(AdhanVoice voice, {http.Client? client}) async {
   final url = voice.url;
   if (url == null) {
     throw StateError('Nada ${voice.name} tidak punya sumber unduhan.');

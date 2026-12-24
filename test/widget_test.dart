@@ -318,8 +318,7 @@ void main() {
     );
   });
 
-  test('adhan catalog has bundled offline voice and selectable downloads',
-      () {
+  test('adhan catalog has bundled offline voice and selectable downloads', () {
     expect(adhanVoices.first.isBundled, isTrue);
     expect(adhanVoiceById('tidak-ada').id, adhanVoices.first.id);
     final downloadable = adhanVoices.where((v) => !v.isBundled).toList();
@@ -343,5 +342,11 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(ErrorReporter.pendingCount, greaterThanOrEqualTo(1));
     expect(errorReportEmail, 'xbibzreal@xbibzofficial.my.id');
+  });
+
+  test('update version comparison is realtime-safe', () {
+    expect(compareVersions('v1.9.0', appVersion), greaterThan(0));
+    expect(compareVersions('1.8.0', appVersion), 0);
+    expect(compareVersions('v1.7.9', appVersion), lessThan(0));
   });
 }

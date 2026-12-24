@@ -7,6 +7,13 @@ import android.content.Intent
 import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import androidx.core.app.NotificationCompat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 object AdhanAlarmScheduler {
     private const val PREFS = "quranx_adhan_audio"
@@ -35,6 +42,7 @@ object AdhanAlarmScheduler {
             .edit()
             .putString(SAVED_ALARMS, json.toString())
             .apply()
+        refreshWaitingNotification(context)
     }
 
     fun rescheduleSaved(context: Context) {
@@ -56,6 +64,81 @@ object AdhanAlarmScheduler {
             }
         }
         schedule(context, alarms)
+    }
+
+    /**
+     * Notifikasi persisten "Sedang Menunggu Adzan {HH:mm}" untuk alarm
+     * berikutnya dari daftar tersimpan yang sama dengan trigger bunyi.
+     * Visibility public agar tampil di lock screen.
+     */
+    fun refreshWaitingNotification(context: Context) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(SAVED_ALARMS, null)
+        val now = System.currentTimeMillis()
+        var nextTrigger = Long.MAX_VALUE
+        var nextBody = ""
+        if (raw != null) {
+            val saved = JSONArray(raw)
+            for (index in 0 until saved.length()) {
+                val item = saved.getJSONObject(index)
+                val trigger = item.getLong("triggerAtMillis")
+                if (trigger > now && trigger < nextTrigger) {
+                    nextTrigger = trigger
+                    nextBody = item.optString("body")
+                }
+            }
+        }
+        if (nextTrigger == Long.MAX_VALUE) {
+            manager.cancel(6900)
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    "quranx_adhan_waiting_v1",
+                    "Menunggu Adzan QuranX",
+                    NotificationManager.IMPORTANCE_LOW,
+                ).apply {
+                    description = "Status adzan berikutnya QuranX"
+                    setSound(null, null)
+                    enableVibration(false)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                },
+            )
+        }
+        val timeText = SimpleDateFormat("HH:mm", Locale.getDefault())
+            .format(Date(nextTrigger))
+        val launchIntent = context.packageManager
+            .getLaunchIntentForPackage(context.packageName)
+        val pendingIntent = launchIntent?.let {
+            PendingIntent.getActivity(
+                context,
+                6904,
+                it,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+        val notification = NotificationCompat.Builder(
+            context,
+            "quranx_adhan_waiting_v1",
+        )
+            .setSmallIcon(R.drawable.ic_stat_adhan)
+            .setContentTitle("Sedang Menunggu Adzan $timeText")
+            .setContentText(nextBody)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setShowWhen(true)
+            .setWhen(nextTrigger)
+            .setUsesChronometer(true)
+            .setChronometerCountDown(true)
+            .setContentIntent(pendingIntent)
+            .build()
+        manager.notify(6900, notification)
     }
 
     fun cancel(context: Context) {

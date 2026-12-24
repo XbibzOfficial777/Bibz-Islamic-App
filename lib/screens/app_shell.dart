@@ -228,14 +228,83 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+  final UpdateChecker _updateChecker = UpdateChecker();
+  Timer? _updateTimer;
+  bool _updateDialogOpen = false;
   int tab = 0;
   final searchController = TextEditingController();
   List<Map<String, dynamic>> searchResults = [];
   bool searching = false;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // Trigger update sinkron: cek saat app terbuka, berkala tiap
+    // 15 menit, dan setiap kembali ke foreground — tanpa perlu
+    // tutup-buka aplikasi.
+    unawaited(_checkForUpdate());
+    _updateTimer = Timer.periodic(
+      const Duration(minutes: 15),
+      (_) => unawaited(_checkForUpdate()),
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_checkForUpdate());
+    }
+  }
+
+  Future<void> _checkForUpdate() async {
+    final update = await _updateChecker.check();
+    if (update == null || !mounted || _updateDialogOpen) return;
+    _updateDialogOpen = true;
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          icon: const Icon(Icons.system_update_outlined),
+          title: Text('Update QuranX ${update.version} tersedia'),
+          content: Text(
+            update.notes.isEmpty
+                ? 'Versi baru sudah rilis. Unduh dari halaman release '
+                      'GitHub untuk memperbarui aplikasi.'
+                : update.notes.length > 500
+                ? '${update.notes.substring(0, 500)}…'
+                : update.notes,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Nanti'),
+            ),
+            FilledButton.icon(
+              onPressed: () async {
+                Navigator.pop(context);
+                await launchUrl(
+                  Uri.parse(update.releaseUrl),
+                  mode: LaunchMode.externalApplication,
+                );
+              },
+              icon: const Icon(Icons.download_outlined),
+              label: const Text('Unduh update'),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      _updateDialogOpen = false;
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _updateTimer?.cancel();
+    _updateChecker.dispose();
     searchController.dispose();
     super.dispose();
   }
@@ -674,11 +743,34 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ),
-      const Card(
+      Card(
         child: ListTile(
-          leading: Icon(Icons.info_outline),
-          title: Text('Tentang QuranX'),
-          subtitle: Text('API: bibzislamicc.vercel.app/api/v1'),
+          leading: const Icon(Icons.volunteer_activism_outlined),
+          title: const Text('Donate'),
+          subtitle: const Text(
+            'Dukung pengembangan lewat Sociabuzz, di dalam aplikasi.',
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const DonateScreen()),
+          ),
+        ),
+      ),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.info_outline),
+          title: const Text('Tentang QuranX'),
+          subtitle: const Text(
+            'Xbibz Official Technology ID • profil GitHub real-time',
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => AboutScreen(repository: widget.repository),
+            ),
+          ),
         ),
       ),
     ],
@@ -743,9 +835,8 @@ class _MosqueBanner extends StatelessWidget {
                 children: [
                   Text(
                     'Assalamu’alaikum',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: scheme.onPrimaryContainer,
-                    ),
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(color: scheme.onPrimaryContainer),
                   ),
                   const SizedBox(height: 4),
                   Text(

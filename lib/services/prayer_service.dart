@@ -173,7 +173,7 @@ class PrayerReminderService {
     tz.initializeTimeZones();
     await _syncDeviceTimezone();
     const settings = InitializationSettings(
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      android: AndroidInitializationSettings('@drawable/ic_stat_adhan'),
     );
     await plugin.initialize(settings: settings);
     await _recordPendingNativeAudioError();
@@ -266,6 +266,8 @@ class PrayerReminderService {
         importance: Importance.max,
         priority: Priority.high,
         category: AndroidNotificationCategory.alarm,
+        visibility: NotificationVisibility.public,
+        icon: '@drawable/ic_stat_adhan',
         playSound: false,
         audioAttributesUsage: AudioAttributesUsage.alarm,
         enableVibration: true,
@@ -280,6 +282,8 @@ class PrayerReminderService {
         importance: Importance.max,
         priority: Priority.high,
         category: AndroidNotificationCategory.alarm,
+        visibility: NotificationVisibility.public,
+        icon: '@drawable/ic_stat_adhan',
         playSound: true,
         audioAttributesUsage: AudioAttributesUsage.alarm,
         enableVibration: true,
@@ -456,11 +460,13 @@ class PrayerReminderService {
     await _adhanAudioChannel.invokeMethod<void>('cancelAdhanAlarms');
     final today = DateTime.now();
     PrayerSchedule? first;
+    final schedules = <PrayerSchedule>[];
     final nativeAlarms = <Map<String, Object>>[];
     for (var offset = 0; offset < 7; offset++) {
       final date = DateTime(today.year, today.month, today.day + offset);
       final value = await api.fetchSchedule(cityId, date);
       first ??= value;
+      schedules.add(value);
       await schedule(
         value,
         leadMinutes: leadMinutes,
@@ -505,13 +511,117 @@ class PrayerReminderService {
       await preferences.setString('prayer_city_name', first.cityName);
     }
     await preferences.setBool('prayer_reminders_enabled', true);
+    await refreshWaitingNotification(schedules);
+  }
+
+  static const _waitingNotificationId = 6900;
+
+  /// Notifikasi persisten "Sedang Menunggu Adzan {waktu}" untuk adzan
+  /// berikutnya dari jadwal yang sama dengan trigger bunyi. Tampil di
+  /// lock screen (visibility public, tanpa data sensitif).
+  Future<void> showWaitingNotification({
+    required String prayerName,
+    required String timeText,
+    required String cityName,
+    required DateTime triggerAt,
+  }) async {
+    await initialize();
+    final details = AndroidNotificationDetails(
+      'quranx_adhan_waiting_v1',
+      'Menunggu Adzan QuranX',
+      channelDescription: 'Status adzan berikutnya QuranX',
+      importance: Importance.low,
+      priority: Priority.low,
+      category: AndroidNotificationCategory.alarm,
+      visibility: NotificationVisibility.public,
+      icon: '@drawable/ic_stat_adhan',
+      ongoing: true,
+      autoCancel: false,
+      onlyAlertOnce: true,
+      playSound: false,
+      enableVibration: false,
+      showWhen: true,
+      when: triggerAt.millisecondsSinceEpoch,
+      usesChronometer: true,
+      chronometerCountDown: true,
+    );
+    await plugin.show(
+      id: _waitingNotificationId,
+      title: 'Sedang Menunggu Adzan $timeText',
+      body: '${_displayName(prayerName)} • $cityName',
+      notificationDetails: NotificationDetails(android: details),
+      payload: 'waiting|$prayerName',
+    );
+  }
+
+  Future<void> cancelWaitingNotification() async {
+    await initialize();
+    await plugin.cancel(id: _waitingNotificationId);
+  }
+
+  /// Hitung adzan berikutnya dari daftar jadwal 7 hari dan tampilkan
+  /// notifikasi menunggunya. Satu sumber kebenaran: jadwal yang sama
+  /// dipakai alarm native.
+  Future<void> refreshWaitingNotification(
+    List<PrayerSchedule> schedules,
+  ) async {
+    final now = DateTime.now();
+    for (final schedule in schedules) {
+      for (final name in const [
+        'subuh',
+        'dzuhur',
+        'ashar',
+        'maghrib',
+        'isya',
+      ]) {
+        final parts = schedule.times[name]!.split(':');
+        final trigger = DateTime(
+          schedule.date.year,
+          schedule.date.month,
+          schedule.date.day,
+          int.parse(parts[0]),
+          int.parse(parts[1]),
+        );
+        if (trigger.isAfter(now)) {
+          await showWaitingNotification(
+            prayerName: name,
+            timeText: schedule.times[name]!,
+            cityName: schedule.cityName,
+            triggerAt: trigger,
+          );
+          return;
+        }
+      }
+    }
+    await cancelWaitingNotification();
   }
 
   Future<void> cancel() async {
     await initialize();
     await plugin.cancelAll();
     await _adhanAudioChannel.invokeMethod<void>('cancelAdhanAlarms');
+    await cancelWaitingNotification();
     await preferences.setBool('prayer_reminders_enabled', false);
+  }
+
+  Future<bool> isIgnoringBatteryOptimizations() async {
+    await initialize();
+    return await _adhanAudioChannel.invokeMethod<bool>(
+          'isIgnoringBatteryOptimizations',
+        ) ??
+        false;
+  }
+
+  Future<void> requestIgnoreBatteryOptimizations() async {
+    await initialize();
+    await _adhanAudioChannel.invokeMethod<void>(
+      'requestIgnoreBatteryOptimizations',
+    );
+  }
+
+  Future<void> openAutoStartSettings() async {
+    await initialize();
+    await _adhanAudioChannel.invokeMethod<void>('openAutoStartSettings');
   }
 
   static String _displayName(String name) {

@@ -108,7 +108,7 @@ class ErrorReporter {
         'body': body.length > _maxReportBodyLength
             ? body.substring(0, _maxReportBodyLength)
             : body,
-        'app': 'QuranX 1.8.0',
+        'app': 'QuranX $appVersion',
         'platform': Platform.operatingSystem,
         'osVersion': Platform.operatingSystemVersion,
         'timestamp': DateTime.now().toUtc().toIso8601String(),
@@ -152,7 +152,8 @@ class ErrorReporter {
   /// Buka aplikasi email user dengan laporan terisi ke alamat pengembang.
   static Future<bool> sendViaEmailApp({String? detail}) async {
     final queue = _queue();
-    final body = detail ??
+    final body =
+        detail ??
         (queue.isEmpty
             ? 'Halo, saya menemukan error di QuranX:\n\n'
             : queue.map((r) => '${r['body']}').join('\n\n---\n\n'));

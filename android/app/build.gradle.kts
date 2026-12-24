@@ -39,6 +39,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        resourceConfigurations += listOf("id", "en")
     }
 
     signingConfigs {

@@ -282,7 +282,6 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
     }
   }
 
-
   Future<void> _rescheduleQuietly(int cityId) async {
     try {
       await reminders.scheduleSevenDays(api, cityId);
@@ -294,11 +293,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
         );
       }
     } catch (value, stack) {
-      DiagnosticLog.record(
-        value,
-        stack,
-        context: 'prayer.auto_reschedule',
-      );
+      DiagnosticLog.record(value, stack, context: 'prayer.auto_reschedule');
     }
   }
 
@@ -346,9 +341,8 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
       await preferences.setString(adhanVoiceIdKey, voice.id);
       if (!mounted) return;
       setState(() => selectedVoice = voice);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Nada adzan: ${voice.name}')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Nada adzan: ${voice.name}')));
       // Nada berubah: jadwalkan ulang agar alarm native memakai nada baru.
       final city = selectedCity;
       if (city != null && reminders.remindersEnabled) {
@@ -380,7 +374,10 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
           children: [
             Row(
               children: [
-                Icon(Icons.location_off_outlined, color: scheme.onErrorContainer),
+                Icon(
+                  Icons.location_off_outlined,
+                  color: scheme.onErrorContainer,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -520,10 +517,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                 onOpenPrayer: _useGps,
               ),
               const SizedBox(height: 20),
-              Text(
-                'Lokasi',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+              Text('Lokasi', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 8),
               FilledButton.icon(
                 onPressed: loading ? null : _useGps,
@@ -562,8 +556,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                         padding: const EdgeInsets.only(top: 12),
                         child: Row(
                           children: [
-                            Icon(Icons.cloud_off_outlined,
-                                color: scheme.error),
+                            Icon(Icons.cloud_off_outlined, color: scheme.error),
                             const SizedBox(width: 10),
                             Expanded(child: Text(locationSearchError!)),
                           ],
@@ -579,8 +572,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                                   leading: const Icon(
                                     Icons.location_city_outlined,
                                   ),
-                                  trailing:
-                                      const Icon(Icons.chevron_right),
+                                  trailing: const Icon(Icons.chevron_right),
                                   onTap: () => _selectCity(city),
                                 ),
                               )
@@ -603,9 +595,8 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                 if (schedule != null) ...[
                   Text(
                     '${schedule!.regionName} • ${schedule!.date.toIso8601String().substring(0, 10)}',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                   const SizedBox(height: 12),
                   _PrayerCountdown(moment: _nextPrayer(), now: now),
@@ -631,16 +622,70 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                   OutlinedButton.icon(
                     onPressed: testingAdhan ? null : _testAdhan,
                     icon: const Icon(Icons.volume_up_outlined),
-                    label: Text(
-                      testingAdhan ? 'Mengirim…' : 'Uji audio adzan',
-                    ),
+                    label: Text(testingAdhan ? 'Mengirim…' : 'Uji audio adzan'),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     'Pengingat mengikuti kota terpilih dan timezone '
                     'perangkat, dan dijadwalkan ulang otomatis saat '
-                    'lokasi atau nada adzan berubah.',
+                    'lokasi atau nada adzan berubah. Notifikasi '
+                    '"Sedang Menunggu Adzan" tampil di lock screen, dan '
+                    'saat waktunya adzan pilihanmu berbunyi dengan '
+                    'tombol Hentikan.',
                     style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 12),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.battery_saver_outlined,
+                                color: scheme.primary,
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                'Agar adzan tidak telat',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Android dan HyperOS bisa membunuh app di '
+                            'latar. Izinkan QuranX berjalan tanpa batas '
+                            'baterai dan aktifkan auto-start supaya alarm '
+                            'adzan tetap tepat waktu setelah reboot.',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              FilledButton.tonalIcon(
+                                onPressed: () => reminders
+                                    .requestIgnoreBatteryOptimizations(),
+                                icon: const Icon(Icons.bolt_outlined),
+                                label: const Text('Izinkan latar belakang'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () =>
+                                    reminders.openAutoStartSettings(),
+                                icon: const Icon(Icons.restart_alt_outlined),
+                                label: const Text(
+                                  'Auto-start (Xiaomi/HyperOS)',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ],
