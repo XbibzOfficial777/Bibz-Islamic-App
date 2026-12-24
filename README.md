@@ -201,3 +201,23 @@ Prayer reminders use the Android channel `quranx_prayer_adhan_v5` for the visual
 - Laporan error: setiap error masuk antrean offline dan dikirim otomatis ke `xbibzreal@xbibzofficial.my.id` melalui endpoint HTTPS pengembang bila build memakai `--dart-define=ERROR_REPORT_ENDPOINT=https://...` (endpoint menerima POST JSON {to, subject, body, app, platform, osVersion, context, timestamp} lalu meneruskan ke email). Tanpa endpoint, app tidak mengklaim email terkirim: laporan tetap terantre dan bisa dikirim manual lewat tombol "Kirim laporan via email" (mailto terisi otomatis). Secret tidak pernah ditanam di APK/repo.
 - Adzan sinkron lokasi: pengingat dijadwalkan ulang otomatis saat kota/GPS berubah dan saat nada diganti; alarm native exact (`SCHEDULE_EXACT_ALARM`, fallback inexact bila izin belum diberikan) mengikuti timezone perangkat.
 - Nada adzan bisa dipilih + pratinjau: bawaan Madinah lokal (offline), plus unduhan terverifikasi dari CDN AlAdhan (Ahmad al-Nafees, Hafiz Mustafa Özcan/Turki, Mishary Rashid Alafasy x3, Mansour Al-Zahrani, Karl Jenkins) dan Adzan Indonesia (koleksi adhan-mp3 GitHub). Nada terpilih diunduh sekali ke penyimpanan app dan dipakai pemutar native notifikasi; bila file hilang, kembali ke nada bawaan.
+
+### Tambahan v1.8.0
+
+- Notifikasi persisten "Sedang Menunggu Adzan {HH:mm}" (countdown, tampil di
+  lock screen, vector icon masjid), adzan berbunyi otomatis dengan tombol
+  "Hentikan", full-screen intent + showWhenLocked/turnScreenOn, exact alarm,
+  boot/timezone reschedule, panduan battery optimization + auto-start HyperOS.
+- Trigger update realtime dari GitHub Releases (cek saat buka, resume, dan
+  tiap 15 menit saat app terbuka) tanpa tutup-buka aplikasi.
+- Donate in-app WebView ke https://sociabuzz.com/xbibzofficial/donate dengan
+  redirect pembayaran/deep link e-wallet diteruskan ke aplikasi tujuan.
+- About "Xbibz Official Technology ID" + profil GitHub XbibzOfficial777
+  real-time (cache ETag/TTL 15 menit, offline dari cache terakhir).
+- Cuaca Open-Meteo dari lokasi perangkat/kota terpilih; GPS mati/izin ditolak
+  fallback perkiraan jaringan (IP, dilabeli jelas). Gempa terkini BMKG
+  (autogempa + gempaterkini M5+) detail + gambar shakemap. Ini data gempa
+  yang sudah terjadi, bukan prediksi.
+- Release: R8 full mode, minify, shrinkResources, split per ABI + universal
+  APK + AAB. CI hijau: run 51546360909 (arm64-v8a 28.5MB, universal 67.7MB,
+  AAB 67.3MB, signed release keystore dari GitHub Secrets).
