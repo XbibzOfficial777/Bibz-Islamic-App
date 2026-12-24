@@ -181,8 +181,7 @@ class UpdateDownloader {
        // root FileProvider (<files-path path="updates/">). Direktori
        // documents lama (app_flutter/updates) TIDAK tercakup FileProvider
        // sehingga installer gagal dibuka — itu bug "tidak bisa pasang".
-       _directoryProvider =
-           directoryProvider ?? getApplicationSupportDirectory;
+       _directoryProvider = directoryProvider ?? getApplicationSupportDirectory;
 
   final SharedPreferences preferences;
   final http.Client _client;

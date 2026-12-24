@@ -267,9 +267,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _cleanupDownloadedUpdates() async {
     try {
-      await UpdateDownloader(
-        preferences: widget.repository.store.preferences,
-      ).cleanupInstalledUpdates();
+      await UpdateDownloader(preferences: widget.repository.store.preferences)
+          .cleanupInstalledUpdates();
     } catch (_) {
       // Cleanup tidak boleh mengganggu app.
     }
@@ -1036,9 +1035,8 @@ class _UpdateSheetState extends State<_UpdateSheet> {
         ),
       );
     }
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   String get _buttonLabel {
