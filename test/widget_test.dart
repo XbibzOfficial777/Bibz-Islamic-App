@@ -761,6 +761,107 @@ void main() {
     );
     expect(compareVersions('v1.7.9', appVersion), lessThan(0));
   });
+
+  test('appVersion bawaan sama dengan versionName pubspec', () {
+    // Regresi 1.8.7: konstanta tertinggal di 1.8.6 sehingga app
+    // yang sudah terbaru terus ditawari update versi yang sama.
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    final match = RegExp(r'^version:\s*([0-9]+\.[0-9]+\.[0-9]+)',
+            multiLine: true)
+        .firstMatch(pubspec);
+    expect(match, isNotNull);
+    expect(appVersion, match!.group(1));
+  });
+
+  test('updater: versi terpasang == release terbaru tidak ditawari',
+      () async {
+    http.Client releaseClient(String tag) => http_testing.MockClient(
+          (request) async => http.Response(
+            '{"tag_name":"$tag","html_url":"https://example.test",'
+            '"body":"## Changelog","assets":[]}',
+            200,
+          ),
+        );
+
+    // Sudah di 1.8.7, release terbaru 1.8.7: tidak ada tawaran.
+    final upToDate = UpdateChecker(
+      client: releaseClient('v1.8.7'),
+      installedVersionProvider: () async => '1.8.7',
+    );
+    expect(await upToDate.check(), isNull);
+    expect(await upToDate.check(), isNull);
+
+    // Terpasang lebih baru dari release: juga tidak ditawari.
+    final ahead = UpdateChecker(
+      client: releaseClient('v1.8.7'),
+      installedVersionProvider: () async => '1.8.8',
+    );
+    expect(await ahead.check(), isNull);
+
+    // Versi lebih baru tetap ditawari, tapi hanya sekali per sesi.
+    final outdated = UpdateChecker(
+      client: releaseClient('v1.8.8'),
+      installedVersionProvider: () async => '1.8.7',
+    );
+    final offered = await outdated.check();
+    expect(offered?.version, '1.8.8');
+    expect(await outdated.check(), isNull);
+
+    // "Nanti": versi yang sama tidak dimunculkan lagi 24 jam,
+    // termasuk checker baru (sesi/app dibuka lagi).
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    var now = DateTime(2026, 12, 24, 21);
+    final snoozing = UpdateChecker(
+      client: releaseClient('v1.8.8'),
+      installedVersionProvider: () async => '1.8.7',
+      preferences: preferences,
+      now: () => now,
+    );
+    expect((await snoozing.check())?.version, '1.8.8');
+    await snoozing.snooze('1.8.8');
+    final reopened = UpdateChecker(
+      client: releaseClient('v1.8.8'),
+      installedVersionProvider: () async => '1.8.7',
+      preferences: preferences,
+      now: () => now.add(const Duration(hours: 1)),
+    );
+    expect(await reopened.check(), isNull);
+    now = now.add(const Duration(hours: 25));
+    final nextDay = UpdateChecker(
+      client: releaseClient('v1.8.8'),
+      installedVersionProvider: () async => '1.8.7',
+      preferences: preferences,
+      now: () => now,
+    );
+    expect((await nextDay.check())?.version, '1.8.8');
+  });
+
+  test('cleanup: state siap-pasang versi == terpasang dibersihkan',
+      () async {
+    SharedPreferences.setMockInitialValues({
+      'update_download_state_v1':
+          '{"version":"1.8.7","asset":"quranx-arm64-release.apk",'
+              '"downloaded":1000,"total":1000,"complete":true}',
+    });
+    final preferences = await SharedPreferences.getInstance();
+    final dir = await Directory.systemTemp.createTemp('quranx-cleanup-eq-');
+    addTearDown(() => dir.delete(recursive: true));
+    final updatesDir = Directory('${dir.path}/updates');
+    await updatesDir.create(recursive: true);
+    final apk = File('${updatesDir.path}/quranx-arm64-release.apk');
+    await apk.writeAsBytes(List<int>.filled(1000, 7));
+    final downloader = UpdateDownloader(
+      preferences: preferences,
+      directoryProvider: () async => dir,
+    );
+    // Sudah terpasang 1.8.7: APK + state 1.8.7 wajib dibuang.
+    final deleted =
+        await downloader.cleanupInstalledUpdates(installedVersion: '1.8.7');
+    expect(deleted, 1);
+    expect(await apk.exists(), isFalse);
+    expect(preferences.getString('update_download_state_v1'), isNull);
+  });
   storageTests();
 }
 

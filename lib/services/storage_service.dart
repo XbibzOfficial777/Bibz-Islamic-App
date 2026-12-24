@@ -121,6 +121,7 @@ class StorageManager {
         savedAsset = saved['asset'] as String?;
       } catch (_) {}
     }
+    final installed = await installedAppVersion();
     for (final root in [await _supportDir(), await _documentsDir()]) {
       final dir = Directory('${root.path}/updates');
       if (!await dir.exists()) continue;
@@ -133,7 +134,7 @@ class StorageManager {
         final version = base == savedAsset ? savedVersion : null;
         if (shouldDeleteDownloadedApk(
           fileVersion: version,
-          installedVersion: appVersion,
+          installedVersion: installed,
         )) {
           files.add(entity);
         }

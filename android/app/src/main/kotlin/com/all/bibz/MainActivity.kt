@@ -62,6 +62,13 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 try {
                     when (call.method) {
+                        "installedVersion" -> {
+                            // versionName paket yang benar-benar terpasang;
+                            // updater membandingkan ini dengan tag release.
+                            @Suppress("DEPRECATION")
+                            val info = packageManager.getPackageInfo(packageName, 0)
+                            result.success(info.versionName)
+                        }
                         "installApk" -> {
                             val path = call.argument<String>("path")
                                 ?: throw IllegalArgumentException("path required")

@@ -1,7 +1,35 @@
 part of '../main.dart';
 
-const appVersion = '1.8.6';
+/// Versi bawaan build ini. WAJIB sama dengan versionName di
+/// pubspec.yaml (ada test yang menjaga); hanya dipakai sebagai
+/// fallback bila versi terpasang dari Android tidak terbaca.
+/// Bug 1.8.7: konstanta ini tertinggal di 1.8.6 sehingga app yang
+/// sudah 1.8.7 terus ditawari update 1.8.7 dan cleanup APK tidak jalan.
+const appVersion = '1.8.8';
 const _updateRepo = 'XbibzOfficial777/QuranX';
+
+const _updaterChannel = MethodChannel('quranx/updater');
+String? _installedVersionCache;
+
+/// Versi yang benar-benar terpasang di perangkat (versionName dari
+/// PackageManager Android), bukan konstanta build. Inilah yang
+/// dibandingkan dengan tag release dan dipakai cleanup APK.
+Future<String> installedAppVersion() async {
+  final cached = _installedVersionCache;
+  if (cached != null) return cached;
+  var version = appVersion;
+  try {
+    final fromPlatform =
+        await _updaterChannel.invokeMethod<String>('installedVersion');
+    if (fromPlatform != null && fromPlatform.trim().isNotEmpty) {
+      version = fromPlatform.trim();
+    }
+  } catch (_) {
+    // Fallback ke versi bawaan build.
+  }
+  _installedVersionCache = version;
+  return version;
+}
 
 class UpdateAsset {
   const UpdateAsset({
@@ -241,9 +269,8 @@ class UpdateDownloader {
   /// tidak memenuhi memori setelah update berhasil. Unduhan versi
   /// lebih baru yang belum terpasang dipertahankan.
   /// Mengembalikan jumlah berkas yang dihapus.
-  Future<int> cleanupInstalledUpdates({
-    String installedVersion = appVersion,
-  }) async {
+  Future<int> cleanupInstalledUpdates({String? installedVersion}) async {
+    installedVersion ??= await installedAppVersion();
     var deleted = 0;
     final saved = _savedState();
     final savedVersion = saved?['version'] as String?;
@@ -549,9 +576,43 @@ class UpdateDownloader {
 /// Cek update realtime dari GitHub Releases: berkala saat app terbuka
 /// dan setiap kembali ke foreground, tanpa tutup-buka aplikasi.
 class UpdateChecker {
-  UpdateChecker({http.Client? client}) : _client = client ?? http.Client();
+  UpdateChecker({
+    http.Client? client,
+    Future<String> Function()? installedVersionProvider,
+    this.preferences,
+    DateTime Function()? now,
+  }) : _client = client ?? http.Client(),
+       _installedVersionProvider =
+           installedVersionProvider ?? installedAppVersion,
+       _now = now ?? DateTime.now;
   final http.Client _client;
+  final Future<String> Function() _installedVersionProvider;
+  final SharedPreferences? preferences;
+  final DateTime Function() _now;
   String? _lastNotifiedVersion;
+
+  static const _snoozedVersionKey = 'update_snoozed_version';
+  static const _snoozedAtKey = 'update_snoozed_at_ms';
+
+  /// User menekan "Nanti": jangan ganggu lagi untuk versi yang sama
+  /// selama 24 jam (cek berkala/resume tidak memunculkan sheet lagi).
+  Future<void> snooze(String version) async {
+    _lastNotifiedVersion = 'v$version';
+    await preferences?.setString(_snoozedVersionKey, version);
+    await preferences?.setInt(
+      _snoozedAtKey,
+      _now().millisecondsSinceEpoch,
+    );
+  }
+
+  bool _isSnoozed(String version) {
+    final prefs = preferences;
+    if (prefs == null) return false;
+    if (prefs.getString(_snoozedVersionKey) != version) return false;
+    final at = prefs.getInt(_snoozedAtKey) ?? 0;
+    final elapsed = _now().millisecondsSinceEpoch - at;
+    return elapsed >= 0 && elapsed < const Duration(hours: 24).inMilliseconds;
+  }
 
   Future<AppUpdate?> check({bool force = false}) async {
     try {
@@ -567,11 +628,15 @@ class UpdateChecker {
       final body = jsonDecode(response.body) as Map<String, dynamic>;
       final tag = (body['tag_name'] as String? ?? '').trim();
       if (tag.isEmpty) return null;
-      if (compareVersions(tag, appVersion) <= 0) return null;
+      final installed = await _installedVersionProvider();
+      // Sudah di versi terbaru (atau lebih baru): tidak ditawari lagi.
+      if (compareVersions(tag, installed) <= 0) return null;
+      final version = tag.replaceFirst(RegExp(r'^v'), '');
       if (!force && _lastNotifiedVersion == tag) return null;
+      if (!force && _isSnoozed(version)) return null;
       _lastNotifiedVersion = tag;
       return AppUpdate(
-        version: tag.replaceFirst(RegExp(r'^v'), ''),
+        version: version,
         releaseUrl:
             body['html_url'] as String? ??
             'https://github.com/$_updateRepo/releases',
