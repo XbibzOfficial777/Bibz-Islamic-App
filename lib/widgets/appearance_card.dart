@@ -9,6 +9,34 @@ class AppearanceSettingsCard extends StatelessWidget {
   final QuranXAppearance appearance;
   final Future<void> Function(QuranXAppearance) onChanged;
 
+  /// Label selalu di atas field dengan jarak tetap; label melayang di
+  /// dalam field bertumpuk dengan nilai dropdown pada tema filled.
+  Widget _labeledDropdown<T>(
+    BuildContext context, {
+    required String label,
+    required T initialValue,
+    required List<DropdownMenuItem<T>> items,
+    required ValueChanged<T?> onChanged,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 6),
+        DropdownButtonFormField<T>(
+          initialValue: initialValue,
+          isExpanded: true,
+          decoration: const InputDecoration(
+            isDense: true,
+            contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          ),
+          items: items,
+          onChanged: onChanged,
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Card(
     child: Padding(
@@ -20,9 +48,11 @@ class AppearanceSettingsCard extends StatelessWidget {
             'Tampilan & bacaan',
             style: Theme.of(context).textTheme.titleMedium,
           ),
-          DropdownButtonFormField<AppThemePreference>(
+          const SizedBox(height: 16),
+          _labeledDropdown<AppThemePreference>(
+            context,
+            label: 'Tema',
             initialValue: appearance.themePreference,
-            decoration: const InputDecoration(labelText: 'Tema'),
             items: const [
               DropdownMenuItem(
                 value: AppThemePreference.system,
@@ -43,9 +73,11 @@ class AppearanceSettingsCard extends StatelessWidget {
               }
             },
           ),
-          DropdownButtonFormField<String>(
+          const SizedBox(height: 16),
+          _labeledDropdown<String>(
+            context,
+            label: 'Warna aksen',
             initialValue: appearance.colorPreset,
-            decoration: const InputDecoration(labelText: 'Warna aksen'),
             items: const [
               DropdownMenuItem(
                 value: 'dynamic',
@@ -62,9 +94,11 @@ class AppearanceSettingsCard extends StatelessWidget {
               }
             },
           ),
-          DropdownButtonFormField<String>(
+          const SizedBox(height: 16),
+          _labeledDropdown<String>(
+            context,
+            label: 'Font antarmuka',
             initialValue: appearance.fontFamily,
-            decoration: const InputDecoration(labelText: 'Font antarmuka'),
             items: const [
               DropdownMenuItem(value: 'system', child: Text('System Sans')),
               DropdownMenuItem(value: 'serif', child: Text('Serif')),
@@ -76,8 +110,11 @@ class AppearanceSettingsCard extends StatelessWidget {
               }
             },
           ),
-          const SizedBox(height: 8),
-          Text('Ukuran teks: ${(appearance.textScale * 100).round()}%'),
+          const SizedBox(height: 16),
+          Text(
+            'Ukuran teks: ${(appearance.textScale * 100).round()}%',
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
           Slider(
             value: appearance.textScale,
             min: 0.85,
@@ -89,6 +126,7 @@ class AppearanceSettingsCard extends StatelessWidget {
           ),
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
+            dense: true,
             title: const Text('Tampilkan transliterasi'),
             value: appearance.showTransliteration,
             onChanged: (value) =>
@@ -96,6 +134,7 @@ class AppearanceSettingsCard extends StatelessWidget {
           ),
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
+            dense: true,
             title: const Text('Tampilkan terjemahan'),
             value: appearance.showTranslation,
             onChanged: (value) =>
@@ -103,10 +142,8 @@ class AppearanceSettingsCard extends StatelessWidget {
           ),
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
+            dense: true,
             title: const Text('Tajwid Mode'),
-            subtitle: const Text(
-              'Menampilkan panel analisis tajwid yang tersedia dari API.',
-            ),
             value: appearance.tajwidMode,
             onChanged: (value) =>
                 onChanged(appearance.copyWith(tajwidMode: value)),

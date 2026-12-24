@@ -192,13 +192,6 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
             ],
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.all(12),
-          child: Text(
-            'Pilih surah yang ingin disimpan. Data ditulis ke file sementara dan baru dianggap selesai setelah validasi.',
-            textAlign: TextAlign.center,
-          ),
-        ),
         Expanded(
           child: ListView.builder(
             itemCount: surahCatalog.length,
