@@ -761,4 +761,79 @@ void main() {
     );
     expect(compareVersions('v1.7.9', appVersion), lessThan(0));
   });
+  storageTests();
+}
+
+void storageTests() {
+  test('formatBytes formats sizes readably', () {
+    expect(formatBytes(512), '512 B');
+    expect(formatBytes(1536), '1,5 KB');
+    expect(formatBytes(29 * 1024 * 1024), '29 MB');
+  });
+
+  test('storage scan, cache clear, and batch delete keep user data', () async {
+    final root = await Directory.systemTemp.createTemp('quranx-storage-');
+    addTearDown(() => root.delete(recursive: true));
+    final support = Directory('${root.path}/support');
+    final documents = Directory('${root.path}/documents');
+    final temp = Directory('${root.path}/temp');
+    for (final dir in [support, documents, temp]) {
+      await dir.create(recursive: true);
+    }
+    await File('${temp.path}/junk.bin').writeAsBytes(List.filled(2048, 1));
+    final audioFile = File('${support.path}/quranx/audio/surah_1.mp3');
+    await audioFile.create(recursive: true);
+    await audioFile.writeAsBytes(List.filled(4096, 2));
+    final adhanFile = File('${support.path}/adhan/selected.mp3');
+    await adhanFile.create(recursive: true);
+    await adhanFile.writeAsBytes(List.filled(1024, 3));
+
+    SharedPreferences.setMockInitialValues({
+      'bookmarks': ['1:1'],
+      'github_profile_cache_v1': '{"login":"x"}',
+      'audio_path_1': audioFile.path,
+      'surah_1': '{"number":1}',
+      adhanVoiceIdKey: 'selected',
+    });
+    final preferences = await SharedPreferences.getInstance();
+    final repository = QuranRepository(
+      QuranApiClient(),
+      LocalStore(preferences),
+    );
+    final manager = StorageManager(
+      repository: repository,
+      downloads: BackgroundDownloadCoordinator(repository),
+      supportDir: () async => support,
+      documentsDir: () async => documents,
+      tempDir: () async => temp,
+    );
+
+    final report = await manager.scan();
+    expect(report.cacheBytes, greaterThanOrEqualTo(2048));
+    expect(
+      report.media.where((e) => e.kind == StorageKind.audio).single.bytes,
+      4096,
+    );
+    final adhan = report.media.where((e) => e.kind == StorageKind.adhan).single;
+    expect(adhan.protected, isTrue);
+
+    // Hapus semua cache tidak menyentuh data penting.
+    final freedCache = await manager.clearAllCache();
+    expect(freedCache, greaterThanOrEqualTo(2048));
+    expect(preferences.getStringList('bookmarks'), ['1:1']);
+    expect(preferences.getString('surah_1'), isNotNull);
+    expect(await audioFile.exists(), isTrue);
+
+    // Batch delete melewati item protected (nada adzan terpilih).
+    final freedMedia = await manager.deleteMedia(report.media);
+    expect(freedMedia, greaterThanOrEqualTo(4096));
+    expect(await audioFile.exists(), isFalse);
+    expect(preferences.getString('surah_1'), isNull);
+    expect(await adhanFile.exists(), isTrue);
+
+    // Hapus satu-satu nada terpilih mereset pilihan ke bawaan.
+    await manager.deleteMediaItem(adhan);
+    expect(await adhanFile.exists(), isFalse);
+    expect(preferences.getString(adhanVoiceIdKey), isNull);
+  });
 }

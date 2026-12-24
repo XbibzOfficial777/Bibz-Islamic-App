@@ -69,6 +69,10 @@ class BackgroundDownloadCoordinator extends ChangeNotifier {
 
   bool hasAudio(int number) => audioFile(number) != null;
 
+  /// Beri tahu pendengar setelah berkas diubah dari luar (mis.
+  /// manajemen penyimpanan menghapus media).
+  void refresh() => notifyListeners();
+
   Future<void> downloadSurah(Surah surah) async {
     await _enqueue(
       type: 'quran',
