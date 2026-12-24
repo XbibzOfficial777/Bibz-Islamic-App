@@ -836,4 +836,63 @@ void storageTests() {
     expect(await adhanFile.exists(), isFalse);
     expect(preferences.getString(adhanVoiceIdKey), isNull);
   });
+
+  testWidgets(
+    'lembar detail unduhan: teks tidak terjepit tombol (regresi 1.8.7)',
+    (tester) async {
+      for (final scale in [1.0, 2.0]) {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: quranxTheme(const QuranXAppearance(), null, Brightness.dark),
+            home: MediaQuery(
+              data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+              child: Scaffold(
+                body: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.menu_book_outlined),
+                      title: const Text('Data Quran'),
+                      subtitle: const Text('Belum diunduh'),
+                      trailing: FilledButton.tonal(
+                        onPressed: () {},
+                        child: const Text('Unduh'),
+                      ),
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.headphones_outlined),
+                      title: const Text('Audio surah'),
+                      subtitle: const Text('Terunduh \u2022 1,2 MB'),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () {},
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        // Judul terbaca horizontal: lebarnya jauh lebih besar dari
+        // satu huruf dan tingginya tidak menjulang vertikal.
+        final titleSize = tester.getSize(find.text('Data Quran'));
+        expect(titleSize.width, greaterThan(80));
+        // Bug lama: lebar ~1 huruf, tinggi menjulang vertikal.
+        expect(titleSize.height, lessThan(titleSize.width * 3));
+        final subtitleSize = tester.getSize(find.text('Belum diunduh'));
+        expect(subtitleSize.width, greaterThan(60));
+        // Tombol tidak merebut seluruh lebar baris.
+        final buttonSize = tester.getSize(
+          find.widgetWithText(FilledButton, 'Unduh'),
+        );
+        expect(buttonSize.width, lessThan(260));
+      }
+    },
+  );
 }
