@@ -766,22 +766,22 @@ void main() {
     // Regresi 1.8.7: konstanta tertinggal di 1.8.6 sehingga app
     // yang sudah terbaru terus ditawari update versi yang sama.
     final pubspec = File('pubspec.yaml').readAsStringSync();
-    final match = RegExp(r'^version:\s*([0-9]+\.[0-9]+\.[0-9]+)',
-            multiLine: true)
-        .firstMatch(pubspec);
+    final match = RegExp(
+      r'^version:\s*([0-9]+\.[0-9]+\.[0-9]+)',
+      multiLine: true,
+    ).firstMatch(pubspec);
     expect(match, isNotNull);
     expect(appVersion, match!.group(1));
   });
 
-  test('updater: versi terpasang == release terbaru tidak ditawari',
-      () async {
+  test('updater: versi terpasang == release terbaru tidak ditawari', () async {
     http.Client releaseClient(String tag) => http_testing.MockClient(
-          (request) async => http.Response(
-            '{"tag_name":"$tag","html_url":"https://example.test",'
-            '"body":"## Changelog","assets":[]}',
-            200,
-          ),
-        );
+      (request) async => http.Response(
+        '{"tag_name":"$tag","html_url":"https://example.test",'
+        '"body":"## Changelog","assets":[]}',
+        200,
+      ),
+    );
 
     // Sudah di 1.8.7, release terbaru 1.8.7: tidak ada tawaran.
     final upToDate = UpdateChecker(
@@ -837,12 +837,11 @@ void main() {
     expect((await nextDay.check())?.version, '1.8.8');
   });
 
-  test('cleanup: state siap-pasang versi == terpasang dibersihkan',
-      () async {
+  test('cleanup: state siap-pasang versi == terpasang dibersihkan', () async {
     SharedPreferences.setMockInitialValues({
       'update_download_state_v1':
           '{"version":"1.8.7","asset":"quranx-arm64-release.apk",'
-              '"downloaded":1000,"total":1000,"complete":true}',
+          '"downloaded":1000,"total":1000,"complete":true}',
     });
     final preferences = await SharedPreferences.getInstance();
     final dir = await Directory.systemTemp.createTemp('quranx-cleanup-eq-');
@@ -856,8 +855,9 @@ void main() {
       directoryProvider: () async => dir,
     );
     // Sudah terpasang 1.8.7: APK + state 1.8.7 wajib dibuang.
-    final deleted =
-        await downloader.cleanupInstalledUpdates(installedVersion: '1.8.7');
+    final deleted = await downloader.cleanupInstalledUpdates(
+      installedVersion: '1.8.7',
+    );
     expect(deleted, 1);
     expect(await apk.exists(), isFalse);
     expect(preferences.getString('update_download_state_v1'), isNull);

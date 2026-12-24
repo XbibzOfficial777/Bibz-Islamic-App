@@ -1337,7 +1337,9 @@ class _UpdateSheetState extends State<_UpdateSheet> {
               children: [
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: _busy ? null : () => Navigator.pop(context, 'later'),
+                    onPressed: _busy
+                        ? null
+                        : () => Navigator.pop(context, 'later'),
                     child: const Text('Nanti'),
                   ),
                 ),

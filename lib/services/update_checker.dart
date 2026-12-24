@@ -19,8 +19,9 @@ Future<String> installedAppVersion() async {
   if (cached != null) return cached;
   var version = appVersion;
   try {
-    final fromPlatform =
-        await _updaterChannel.invokeMethod<String>('installedVersion');
+    final fromPlatform = await _updaterChannel.invokeMethod<String>(
+      'installedVersion',
+    );
     if (fromPlatform != null && fromPlatform.trim().isNotEmpty) {
       version = fromPlatform.trim();
     }
@@ -599,10 +600,7 @@ class UpdateChecker {
   Future<void> snooze(String version) async {
     _lastNotifiedVersion = 'v$version';
     await preferences?.setString(_snoozedVersionKey, version);
-    await preferences?.setInt(
-      _snoozedAtKey,
-      _now().millisecondsSinceEpoch,
-    );
+    await preferences?.setInt(_snoozedAtKey, _now().millisecondsSinceEpoch);
   }
 
   bool _isSnoozed(String version) {
