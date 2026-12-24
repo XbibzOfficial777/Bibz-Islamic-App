@@ -24,6 +24,8 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
   late final PrayerReminderService reminders;
   PrayerCity? selectedCity;
   String? detectedLocationLabel;
+  DateTime? detectedLocationUpdatedAt;
+  String detectedLocationSource = 'gps';
   PrayerSchedule? schedule;
   List<PrayerCity> searchResults = const [];
   String? error;
@@ -47,9 +49,12 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
   void initState() {
     super.initState();
     reminders = PrayerReminderService(widget.repository.store.preferences);
-    detectedLocationLabel = widget.repository.store.preferences.getString(
-      'detected_location_label',
+    final savedDetection = readDetectedLocation(
+      widget.repository.store.preferences,
     );
+    detectedLocationLabel = savedDetection?.label;
+    detectedLocationUpdatedAt = savedDetection?.updatedAt;
+    detectedLocationSource = savedDetection?.source ?? 'gps';
     selectedVoice = adhanVoiceById(
       widget.repository.store.preferences.getString(adhanVoiceIdKey),
     );
@@ -80,41 +85,29 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
     await reminders.initialize();
     final savedCity = readSavedPrayerCity(widget.repository.store.preferences);
     if (!mounted) return;
-    // Kota tersimpan bisa salah dari versi lama (mis. Kecamatan Bandung
-    // di Tulungagung tersimpan sebagai Kab. Bandung Jawa Barat). Bila
-    // izin lokasi sudah diberikan dan GPS aktif, selesaikan ulang dari
-    // GPS secara diam-diam; gagal -> tetap pakai kota tersimpan.
-    try {
-      final permission = await Geolocator.checkPermission();
-      final granted =
-          permission == LocationPermission.whileInUse ||
-          permission == LocationPermission.always;
-      if (granted && await Geolocator.isLocationServiceEnabled()) {
-        final city = await gps.resolveCity(api);
-        await _saveDetectionLabel();
-        if (!mounted) return;
-        await _selectCity(city, clearSearch: false);
-        return;
-      }
-    } catch (value, stack) {
-      DiagnosticLog.recordWarning(
-        'Penyegaran lokasi GPS otomatis gagal; memakai kota tersimpan.',
-        context: 'prayer.gps.auto_refresh',
-        stack: stack,
-      );
+    // Lokasi tersimpan langsung dipakai tanpa fetch GPS ulang.
+    // Fetch baru hanya lewat tombol "Perbarui Lokasi" atau pilihan
+    // kota manual, bebas kapan saja.
+    if (!shouldFetchLocationOnStartup(savedCity != null) && savedCity != null) {
+      await _selectCity(savedCity, clearSearch: false);
     }
-    if (!mounted || savedCity == null) return;
-    await _selectCity(savedCity, clearSearch: false);
   }
 
   Future<void> _saveDetectionLabel() async {
     final label = gps.lastDetection?.label;
     if (label == null) return;
-    await widget.repository.store.preferences.setString(
-      'detected_location_label',
-      label,
+    await saveDetectedLocation(
+      widget.repository.store.preferences,
+      label: label,
+      source: 'gps',
     );
-    if (mounted) setState(() => detectedLocationLabel = label);
+    if (mounted) {
+      setState(() {
+        detectedLocationLabel = label;
+        detectedLocationUpdatedAt = DateTime.now();
+        detectedLocationSource = 'gps';
+      });
+    }
   }
 
   Future<void> _showLocationRecovery(Object value) async {
@@ -166,11 +159,12 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
   }
 
   Future<void> _useGps() async {
+    // Jadwal lokasi tersimpan tidak dikosongkan selama refresh;
+    // bila refresh gagal, jadwal lama tetap tampil.
     setState(() {
       loading = true;
       error = null;
       errorSource = null;
-      schedule = null;
     });
     try {
       final city = await gps.resolveCity(api);
@@ -243,6 +237,21 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
     });
     try {
       final loaded = await api.fetchSchedule(cityId, DateTime.now());
+      if (clearSearch) {
+        final label = '${loaded.cityName}, ${loaded.regionName}';
+        await saveDetectedLocation(
+          widget.repository.store.preferences,
+          label: label,
+          source: 'manual',
+        );
+        if (mounted) {
+          setState(() {
+            detectedLocationLabel = label;
+            detectedLocationUpdatedAt = DateTime.now();
+            detectedLocationSource = 'manual';
+          });
+        }
+      }
       await savePrayerCity(
         widget.repository.store.preferences,
         city,
@@ -570,7 +579,14 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        detectedLocationLabel!,
+                        detectedLocationUpdatedAt == null
+                            ? detectedLocationLabel!
+                            : '${detectedLocationLabel!} • diperbarui '
+                                  '${detectedLocationUpdatedAt!.day}/'
+                                  '${detectedLocationUpdatedAt!.month} '
+                                  '${detectedLocationUpdatedAt!.hour.toString().padLeft(2, '0')}:'
+                                  '${detectedLocationUpdatedAt!.minute.toString().padLeft(2, '0')}'
+                                  ' (${detectedLocationSource == 'manual' ? 'manual' : 'GPS'})',
                         style: Theme.of(context).textTheme.bodySmall
                             ?.copyWith(color: scheme.onSurfaceVariant),
                       ),

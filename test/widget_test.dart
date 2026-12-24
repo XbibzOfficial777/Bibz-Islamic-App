@@ -413,6 +413,24 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
+  test('lokasi tersimpan persisten dan startup tidak fetch GPS', () async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    expect(shouldFetchLocationOnStartup(false), isTrue);
+    await saveDetectedLocation(
+      preferences,
+      label: '-8.1720, 111.7863 • Tulungagung, Jawa Timur',
+      source: 'gps',
+      at: DateTime(2026, 12, 24, 18, 15),
+    );
+    final restored = readDetectedLocation(preferences);
+    expect(restored?.label, contains('Tulungagung, Jawa Timur'));
+    expect(restored?.source, 'gps');
+    expect(restored?.updatedAt, DateTime(2026, 12, 24, 18, 15));
+    // Sudah ada lokasi tersimpan: startup memakai itu, tanpa fetch.
+    expect(shouldFetchLocationOnStartup(restored != null), isFalse);
+  });
+
   test('native adhan uses an explicit Android resource URI', () {
     expect(
       quranxAdhanResourceUri,
