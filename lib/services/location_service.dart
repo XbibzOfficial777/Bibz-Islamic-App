@@ -199,6 +199,54 @@ DetectedLocation? parseNominatimPlace(
   );
 }
 
+const detectedLocationLabelKey = 'detected_location_label';
+const detectedLocationAtKey = 'detected_location_at';
+const detectedLocationSourceKey = 'detected_location_source';
+
+class SavedDetectedLocation {
+  const SavedDetectedLocation({
+    required this.label,
+    required this.updatedAt,
+    required this.source,
+  });
+  final String label;
+  final DateTime? updatedAt;
+
+  /// gps | manual | jaringan
+  final String source;
+}
+
+Future<void> saveDetectedLocation(
+  SharedPreferences preferences, {
+  required String label,
+  required String source,
+  DateTime? at,
+}) async {
+  await preferences.setString(detectedLocationLabelKey, label);
+  await preferences.setString(detectedLocationSourceKey, source);
+  await preferences.setString(
+    detectedLocationAtKey,
+    (at ?? DateTime.now()).toIso8601String(),
+  );
+}
+
+SavedDetectedLocation? readDetectedLocation(SharedPreferences preferences) {
+  final label = preferences.getString(detectedLocationLabelKey);
+  if (label == null || label.isEmpty) return null;
+  return SavedDetectedLocation(
+    label: label,
+    updatedAt: DateTime.tryParse(
+      preferences.getString(detectedLocationAtKey) ?? '',
+    ),
+    source: preferences.getString(detectedLocationSourceKey) ?? 'gps',
+  );
+}
+
+/// Startup tidak fetch GPS bila lokasi tersimpan sudah ada; fetch
+/// hanya bila belum pernah ada lokasi tersimpan atau user menekan
+/// "Perbarui Lokasi" / memilih kota manual.
+bool shouldFetchLocationOnStartup(bool hasSavedLocation) => !hasSavedLocation;
+
 class GpsPrayerResolver {
   GpsPrayerResolver({http.Client? client}) : _client = client ?? http.Client();
   final Geocoding geocoder = Geocoding();

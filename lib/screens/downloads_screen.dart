@@ -219,12 +219,12 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                     ),
                     if (quranRunning) ...[
                       const SizedBox(height: 4),
-                      LinearProgressIndicator(value: quranProgress),
+                      WavyLinearProgress(value: quranProgress),
                       Text('Quran ${(quranProgress * 100).round()}%'),
                     ],
                     if (audioRunning) ...[
                       const SizedBox(height: 4),
-                      LinearProgressIndicator(value: audioProgress),
+                      WavyLinearProgress(value: audioProgress),
                       Text('Audio ${(audioProgress * 100).round()}%'),
                     ],
                   ],

@@ -204,6 +204,12 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: QuranX ${{ github.ref_name }}
           generate_release_notes: true
+          body: |
+            QuranX ${{ github.ref_name }}
+
+            Changelog versi ini ada di catatan rilis di bawah.
+            Unduh APK sesuai arsitektur perangkat: arm64 untuk HP
+            modern, armv7 untuk HP 32-bit, universal untuk semua.
           files: |
             dist/quranx-armv7-release.apk
             dist/quranx-arm64-release.apk

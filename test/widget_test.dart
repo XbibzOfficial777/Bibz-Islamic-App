@@ -379,6 +379,58 @@ void main() {
     expect(requests, requestsBefore);
   });
 
+  testWidgets('loading wavy tampil dan berhenti saat reduce-motion', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              WavyLinearProgress(value: 0.4),
+              WavyLinearProgress(),
+              WavyCircularProgress(),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(WavyLinearProgress), findsNWidgets(2));
+    expect(find.byType(WavyCircularProgress), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(disableAnimations: true),
+          child: Scaffold(body: WavyCircularProgress()),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    // Reduce-motion: tidak ada frame terjadwal terus-menerus.
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  test('lokasi tersimpan persisten dan startup tidak fetch GPS', () async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    expect(shouldFetchLocationOnStartup(false), isTrue);
+    await saveDetectedLocation(
+      preferences,
+      label: '-8.1720, 111.7863 • Tulungagung, Jawa Timur',
+      source: 'gps',
+      at: DateTime(2026, 12, 24, 18, 15),
+    );
+    final restored = readDetectedLocation(preferences);
+    expect(restored?.label, contains('Tulungagung, Jawa Timur'));
+    expect(restored?.source, 'gps');
+    expect(restored?.updatedAt, DateTime(2026, 12, 24, 18, 15));
+    // Sudah ada lokasi tersimpan: startup memakai itu, tanpa fetch.
+    expect(shouldFetchLocationOnStartup(restored != null), isFalse);
+  });
+
   test('native adhan uses an explicit Android resource URI', () {
     expect(
       quranxAdhanResourceUri,
@@ -627,6 +679,10 @@ void main() {
     expect(compareVersions('v1.9.0', appVersion), greaterThan(0));
     expect(compareVersions(appVersion, appVersion), 0);
     expect(compareVersions('v1.8.0', appVersion), lessThan(0));
+    expect(compareVersions('v1.8.2-animation', '1.8.0'), greaterThan(0));
+    expect(compareVersions('v1.8.2-animation', '1.8.2'), greaterThan(0));
+    expect(compareVersions('v1.8.3', '1.8.2-animation'), greaterThan(0));
+    expect(compareVersions('v1.8.2-animation', appVersion), 0);
     expect(compareVersions('v1.7.9', appVersion), lessThan(0));
   });
 }

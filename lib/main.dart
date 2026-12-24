@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as developer;
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:background_downloader/background_downloader.dart';
@@ -47,6 +48,7 @@ part 'services/location_service.dart';
 part 'widgets/error_details.dart';
 part 'widgets/appearance_card.dart';
 part 'widgets/tajwid_panel.dart';
+part 'widgets/wavy_progress.dart';
 part 'screens/app_shell.dart';
 part 'screens/reader_screen.dart';
 part 'screens/diagnostics_screen.dart';

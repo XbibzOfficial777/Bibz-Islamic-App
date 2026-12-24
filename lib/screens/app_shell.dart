@@ -607,7 +607,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             suffixIcon: searching
                 ? const Padding(
                     padding: EdgeInsets.all(12),
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: WavyCircularProgress(size: 18),
                   )
                 : IconButton(
                     onPressed: () => runSearch(searchController.text),
@@ -1085,7 +1085,7 @@ class _UpdateSheetState extends State<_UpdateSheet> {
                 (state.phase == UpdatePhase.downloading ||
                     state.downloaded > 0)) ...[
               const SizedBox(height: 16),
-              LinearProgressIndicator(value: state.progress),
+              WavyLinearProgress(value: state.progress),
               const SizedBox(height: 6),
               Text(
                 state.phase == UpdatePhase.readyToInstall

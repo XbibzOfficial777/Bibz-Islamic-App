@@ -127,7 +127,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     if (loading) {
       return Scaffold(
         appBar: AppBar(),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const Center(child: WavyCircularProgress()),
       );
     }
     if (error != null) {

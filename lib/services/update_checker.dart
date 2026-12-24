@@ -1,6 +1,6 @@
 part of '../main.dart';
 
-const appVersion = '1.8.2';
+const appVersion = '1.8.2-animation';
 const _updateRepo = 'XbibzOfficial777/Bibz-Islamic-App';
 
 class UpdateAsset {
@@ -41,20 +41,35 @@ class AppUpdate {
   }
 }
 
+/// Bandingkan versi, termasuk suffix rilis seperti "-animation":
+/// 1.8.2-animation lebih baru dari 1.8.2 polos dan 1.8.0, sedangkan
+/// rilis berikutnya tanpa suffix (1.8.3) tetap lebih baru lagi.
 int compareVersions(String a, String b) {
-  List<int> parts(String value) => value
-      .replaceFirst(RegExp(r'^v'), '')
-      .split('.')
-      .map((part) => int.tryParse(part.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0)
-      .toList();
-  final left = parts(a);
-  final right = parts(b);
+  (List<int>, String) parse(String value) {
+    final cleaned = value.replaceFirst(RegExp(r'^v'), '');
+    final dash = cleaned.indexOf('-');
+    final numeric = dash < 0 ? cleaned : cleaned.substring(0, dash);
+    final suffix = dash < 0 ? '' : cleaned.substring(dash + 1);
+    final parts = numeric
+        .split('.')
+        .map((part) => int.tryParse(part) ?? 0)
+        .toList();
+    return (parts, suffix);
+  }
+
+  final (left, leftSuffix) = parse(a);
+  final (right, rightSuffix) = parse(b);
   for (var i = 0; i < 3; i++) {
     final l = i < left.length ? left[i] : 0;
     final r = i < right.length ? right[i] : 0;
     if (l != r) return l.compareTo(r);
   }
-  return 0;
+  if (leftSuffix == rightSuffix) return 0;
+  // Suffix rilis (mis. -animation) adalah build lebih baru dari
+  // versi polos yang sama.
+  if (leftSuffix.isNotEmpty && rightSuffix.isEmpty) return 1;
+  if (leftSuffix.isEmpty && rightSuffix.isNotEmpty) return -1;
+  return leftSuffix.compareTo(rightSuffix);
 }
 
 const _abiAssetNames = <String, String>{

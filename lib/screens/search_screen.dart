@@ -157,7 +157,7 @@ class _SearchScreenState extends State<SearchScreen> {
           if (loading)
             const Padding(
               padding: EdgeInsets.all(16),
-              child: CircularProgressIndicator(),
+              child: WavyCircularProgress(size: 28),
             ),
           if (error != null)
             Padding(
