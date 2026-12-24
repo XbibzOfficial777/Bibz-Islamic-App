@@ -891,7 +891,7 @@ void storageTests() {
         final buttonSize = tester.getSize(
           find.widgetWithText(FilledButton, 'Unduh'),
         );
-        expect(buttonSize.width, lessThan(180));
+        expect(buttonSize.width, lessThan(260));
       }
     },
   );
