@@ -1,6 +1,6 @@
 part of '../main.dart';
 
-const appVersion = '1.8.0';
+const appVersion = '1.8.1';
 const _updateRepo = 'XbibzOfficial777/Bibz-Islamic-App';
 
 class AppUpdate {

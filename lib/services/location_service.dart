@@ -47,16 +47,86 @@ List<String> buildPrayerLocationQueries(Iterable<String?> values) {
   return queries;
 }
 
+/// Pencocokan kota jadwal harus persis sama setelah normalisasi.
+/// Substring dilarang: nama kecamatan "Bandung" di Kab. Tulungagung
+/// (Jawa Timur) pernah menang atas "KAB. BANDUNG" (Jawa Barat) hanya
+/// karena namanya mirip.
 PrayerCity? selectPrayerCity(String query, List<PrayerCity> cities) {
-  final normalizedQuery = _normalizePrayerLocationName(query);
-  if (normalizedQuery.isEmpty) return null;
+  final matches = exactPrayerCityMatches(query, cities);
+  return matches.isEmpty ? null : matches.first;
+}
 
-  for (final city in cities) {
-    final normalizedCity = _normalizePrayerLocationName(city.name);
-    if (normalizedCity == normalizedQuery ||
-        normalizedCity.contains(normalizedQuery) ||
-        normalizedQuery.contains(normalizedCity)) {
-      return city;
+List<PrayerCity> exactPrayerCityMatches(String query, List<PrayerCity> cities) {
+  final normalizedQuery = _normalizePrayerLocationName(query);
+  if (normalizedQuery.isEmpty) return const [];
+  return [
+    for (final city in cities)
+      if (_normalizePrayerLocationName(city.name) == normalizedQuery) city,
+  ];
+}
+
+/// Urutkan kandidat persis: awalan KAB./KOTA yang cocok dengan
+/// subAdministrativeArea ("Kabupaten …" / "Kota …") didahulukan.
+List<PrayerCity> _preferAdministrativeKind(
+  String? subAdministrativeArea,
+  List<PrayerCity> candidates,
+) {
+  final sub = (subAdministrativeArea ?? '').toLowerCase();
+  final preferredPrefix = sub.startsWith('kabupaten')
+      ? 'kab.'
+      : sub.startsWith('kota')
+      ? 'kota'
+      : null;
+  if (preferredPrefix == null) return candidates;
+  return [
+    ...candidates.where(
+      (city) => city.name.toLowerCase().startsWith(preferredPrefix),
+    ),
+    ...candidates.where(
+      (city) => !city.name.toLowerCase().startsWith(preferredPrefix),
+    ),
+  ];
+}
+
+/// Selesaikan kota jadwal dari hasil reverse-geocode GPS.
+///
+/// Urutan query: kabupaten/kota (subAdministrativeArea) dulu, baru
+/// locality (kecamatan/desa) — bukan sebaliknya. Setiap kandidat
+/// persis divalidasi provinsinya lewat [regionOf] (daerah pada jadwal
+/// Kemenag) terhadap administrativeArea; kandidat provinsi lain
+/// ditolak walaupun namanya sama persis.
+Future<PrayerCity?> resolvePrayerCityFromPlacemark({
+  String? locality,
+  String? subAdministrativeArea,
+  String? administrativeArea,
+  required Future<List<PrayerCity>> Function(String query) searchCities,
+  required Future<String> Function(PrayerCity city) regionOf,
+}) async {
+  final province = _normalizePrayerLocationName(administrativeArea ?? '');
+  final queries = <String>[
+    if ((subAdministrativeArea ?? '').trim().isNotEmpty)
+      subAdministrativeArea!.trim(),
+    if ((locality ?? '').trim().isNotEmpty) locality!.trim(),
+  ];
+  for (final query in queries) {
+    final results = await searchCities(query);
+    final candidates = _preferAdministrativeKind(
+      subAdministrativeArea,
+      exactPrayerCityMatches(query, results),
+    );
+    for (final candidate in candidates) {
+      if (province.isEmpty) return candidate;
+      String region;
+      try {
+        region = await regionOf(candidate);
+      } catch (_) {
+        // Provinsi kandidat tidak terbaca (jaringan); jangan menebak
+        // dari nama saja, lanjut ke kandidat/query berikutnya.
+        continue;
+      }
+      if (_normalizePrayerLocationName(region) == province) {
+        return candidate;
+      }
     }
   }
   return null;
@@ -112,24 +182,28 @@ class GpsPrayerResolver {
       position.longitude,
     );
     final placemark = placemarks.isEmpty ? null : placemarks.first;
-    final queries = buildPrayerLocationQueries([
-      placemark?.locality,
-      placemark?.subAdministrativeArea,
-      placemark?.administrativeArea,
-    ]);
-    if (queries.isEmpty) {
+    if (placemark == null) {
       throw StateError('Nama wilayah tidak dapat ditentukan dari GPS.');
     }
-
-    for (final query in queries) {
-      final cities = await api.searchCities(query);
-      final city = selectPrayerCity(query, cities);
-      if (city != null) return city;
-    }
+    final city = await resolvePrayerCityFromPlacemark(
+      locality: placemark.locality,
+      subAdministrativeArea: placemark.subAdministrativeArea,
+      administrativeArea: placemark.administrativeArea,
+      searchCities: api.searchCities,
+      regionOf: (candidate) async {
+        final id = int.tryParse(candidate.id);
+        if (id == null) return '';
+        final schedule = await api.fetchSchedule(id, DateTime.now());
+        return schedule.regionName;
+      },
+    );
+    if (city != null) return city;
 
     throw StateError(
       'Wilayah GPS tidak ditemukan pada API QuranX. '
-      'Pencarian: ${queries.join(', ')}.',
+      'Wilayah: ${placemark.subAdministrativeArea ?? placemark.locality ?? '-'}'
+      ', ${placemark.administrativeArea ?? '-'}. '
+      'Cari kota/kabupaten secara manual.',
     );
   }
 }

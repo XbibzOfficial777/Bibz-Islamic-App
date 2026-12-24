@@ -94,7 +94,6 @@ class ErrorDetailsView extends StatelessWidget {
     Card(
       child: ExpansionTile(
         title: const Text('Detail teknis'),
-        subtitle: const Text('Untuk pengembang — tidak perlu dibaca'),
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),

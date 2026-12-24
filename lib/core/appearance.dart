@@ -81,15 +81,27 @@ class QuranXAppearance {
 }
 
 extension AppearanceStore on LocalStore {
-  QuranXAppearance appearance() => QuranXAppearance(
-    themePreference: themePreference(),
-    colorPreset: preferences.getString('color_preset') ?? 'dynamic',
-    fontFamily: preferences.getString('font_family') ?? 'system',
-    textScale: preferences.getDouble('text_scale') ?? 1.0,
-    showTranslation: preferences.getBool('show_translation') ?? true,
-    showTransliteration: preferences.getBool('show_transliteration') ?? true,
-    tajwidMode: preferences.getBool('tajwid_mode') ?? false,
-  );
+  QuranXAppearance appearance() {
+    // Default lama sempat Monospace dan membuat seluruh UI kaku.
+    // Sekali saja: nilai mono tersimpan dikembalikan ke System Sans;
+    // sesudah itu user bebas memilih Monospace lagi sebagai opsi.
+    var fontFamily = preferences.getString('font_family') ?? 'system';
+    if (fontFamily == 'mono' &&
+        !(preferences.getBool('font_default_migrated_v181') ?? false)) {
+      fontFamily = 'system';
+      preferences.setString('font_family', fontFamily);
+      preferences.setBool('font_default_migrated_v181', true);
+    }
+    return QuranXAppearance(
+      themePreference: themePreference(),
+      colorPreset: preferences.getString('color_preset') ?? 'dynamic',
+      fontFamily: fontFamily,
+      textScale: preferences.getDouble('text_scale') ?? 1.0,
+      showTranslation: preferences.getBool('show_translation') ?? true,
+      showTransliteration: preferences.getBool('show_transliteration') ?? true,
+      tajwidMode: preferences.getBool('tajwid_mode') ?? false,
+    );
+  }
 
   Future<void> saveAppearance(QuranXAppearance value) async {
     await Future.wait([

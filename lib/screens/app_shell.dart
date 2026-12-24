@@ -349,27 +349,55 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) => Scaffold(
     drawer: Drawer(
-      child: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          DrawerHeader(
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primaryContainer,
-            ),
-            child: Align(
-              alignment: Alignment.bottomLeft,
-              child: Text(
-                'QuranX',
-                style: Theme.of(context).textTheme.headlineSmall,
+      child: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 24,
+                    backgroundColor: Theme.of(context)
+                        .colorScheme
+                        .primaryContainer,
+                    child: Icon(
+                      Icons.mosque_outlined,
+                      color: Theme.of(context).colorScheme.onPrimaryContainer,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'QuranX',
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                        Text(
+                          'Xbibz Official Technology ID',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-          ListTile(
-            leading: const Icon(Icons.search),
-            title: const Text('Search Surah / Juz'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
+            _drawerItem(
+              context,
+              icon: Icons.search,
+              label: 'Cari Surah / Juz',
+              onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(
                   builder: (_) => SearchScreen(
@@ -377,15 +405,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     network: widget.network,
                   ),
                 ),
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.download_outlined),
-            title: const Text('Unduhan Quran & Audio'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
+              ),
+            ),
+            _drawerItem(
+              context,
+              icon: Icons.download_outlined,
+              label: 'Unduhan Quran & Audio',
+              onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(
                   builder: (_) => DownloadsScreen(
@@ -394,68 +420,59 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     downloads: widget.downloads,
                   ),
                 ),
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.notifications_active_outlined),
-            title: const Text('Jadwal Sholat & Pengingat'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
+              ),
+            ),
+            _drawerItem(
+              context,
+              icon: Icons.notifications_active_outlined,
+              label: 'Jadwal Sholat & Pengingat',
+              onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(
                   builder: (_) =>
                       PrayerSettingsScreen(repository: widget.repository),
                 ),
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.cloud_outlined),
-            title: const Text('Cuaca & Gempa BMKG'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
+              ),
+            ),
+            _drawerItem(
+              context,
+              icon: Icons.cloud_outlined,
+              label: 'Cuaca & Gempa BMKG',
+              onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(
                   builder: (_) =>
                       WeatherQuakeScreen(repository: widget.repository),
                 ),
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.volunteer_activism_outlined),
-            title: const Text('Donate'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
+              ),
+            ),
+            _drawerItem(
+              context,
+              icon: Icons.volunteer_activism_outlined,
+              label: 'Donate',
+              onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const DonateScreen()),
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.settings_outlined),
-            title: const Text('Settings'),
-            onTap: () {
-              Navigator.pop(context);
-              setState(() => tab = 3);
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.bug_report_outlined),
-            title: const Text('Log kesalahan'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
+              ),
+            ),
+            const Divider(height: 24),
+            _drawerItem(
+              context,
+              icon: Icons.settings_outlined,
+              label: 'Pengaturan',
+              onTap: () => setState(() => tab = 3),
+            ),
+            _drawerItem(
+              context,
+              icon: Icons.bug_report_outlined,
+              label: 'Log kesalahan',
+              onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const DiagnosticsScreen()),
-              );
-            },
-          ),
-        ],
+              ),
+            ),
+          ],
+        ),
       ),
     ),
     appBar: AppBar(
@@ -508,32 +525,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 880),
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 280),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                transitionBuilder: (child, animation) => FadeTransition(
-                  opacity: animation,
-                  child: SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(0, 0.015),
-                      end: Offset.zero,
-                    ).animate(animation),
-                    child: child,
-                  ),
-                ),
-                child: KeyedSubtree(
-                  key: ValueKey<int>(tab),
-                  child: IndexedStack(
-                    index: tab,
-                    children: [
-                      _homeTab(context),
-                      _quranTab(context),
-                      _bookmarksTab(context),
-                      _settingsTab(context),
-                    ],
-                  ),
-                ),
+              child: IndexedStack(
+                index: tab,
+                children: [
+                  _homeTab(context),
+                  _quranTab(context),
+                  _bookmarksTab(context),
+                  _settingsTab(context),
+                ],
               ),
             ),
           ),
@@ -567,6 +566,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ],
     ),
   );
+
+  Widget _drawerItem(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return ListTile(
+      dense: true,
+      visualDensity: VisualDensity.compact,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      leading: Icon(icon),
+      title: Text(label, style: Theme.of(context).textTheme.titleSmall),
+      onTap: () {
+        Navigator.pop(context);
+        onTap();
+      },
+    );
+  }
 
   Widget _homeTab(BuildContext context) {
     final last = widget.repository.store.lastRead();
@@ -604,7 +622,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           controller: searchController,
           onSubmitted: runSearch,
           decoration: InputDecoration(
-            labelText: 'Cari ayat lokal atau online',
+            hintText: 'Cari ayat lokal atau online',
             prefixIcon: const Icon(Icons.search),
             suffixIcon: searching
                 ? const Padding(
@@ -648,18 +666,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _quranTab(BuildContext context) => ListView(
+  Widget _quranTab(BuildContext context) => ListView.builder(
     padding: const EdgeInsets.all(12),
-    children: [
-      const Padding(
-        padding: EdgeInsets.fromLTRB(8, 8, 8, 14),
-        child: Text(
-          '114 Surah',
-          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
-        ),
-      ),
-      ...surahCatalog.map((surah) => _surahTile(context, surah)),
-    ],
+    itemCount: surahCatalog.length + 1,
+    itemBuilder: (context, index) {
+      if (index == 0) {
+        return const Padding(
+          padding: EdgeInsets.fromLTRB(8, 8, 8, 14),
+          child: Text(
+            '114 Surah',
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+          ),
+        );
+      }
+      return _surahTile(context, surahCatalog[index - 1]);
+    },
   );
 
   Widget _surahTile(BuildContext context, SurahSummary summary) => Card(
@@ -721,9 +742,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         child: ListTile(
           leading: const Icon(Icons.download_outlined),
           title: const Text('Unduh Quran / Audio'),
-          subtitle: const Text(
-            'Pilih surah dan jenis data yang ingin disimpan offline.',
-          ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.push(
             context,
@@ -734,15 +752,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 downloads: widget.downloads,
               ),
             ),
-          ),
-        ),
-      ),
-      Card(
-        child: ListTile(
-          leading: const Icon(Icons.offline_bolt),
-          title: const Text('Offline-first'),
-          subtitle: const Text(
-            'Surah dan audio yang sudah diunduh tetap tersedia tanpa internet.',
           ),
         ),
       ),
@@ -759,9 +768,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         child: ListTile(
           leading: const Icon(Icons.bug_report_outlined),
           title: const Text('Log kesalahan dan crash'),
-          subtitle: const Text(
-            'Lihat dan salin full error beserta stack trace.',
-          ),
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const DiagnosticsScreen()),
@@ -772,9 +778,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         child: ListTile(
           leading: const Icon(Icons.volunteer_activism_outlined),
           title: const Text('Donate'),
-          subtitle: const Text(
-            'Dukung pengembangan lewat Sociabuzz, di dalam aplikasi.',
-          ),
+          subtitle: const Text('Sociabuzz'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.push(
             context,
@@ -786,9 +790,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         child: ListTile(
           leading: const Icon(Icons.info_outline),
           title: const Text('Tentang QuranX'),
-          subtitle: const Text(
-            'Xbibz Official Technology ID • profil GitHub real-time',
-          ),
+          subtitle: const Text('Xbibz Official Technology ID'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.push(
             context,
@@ -817,8 +819,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 }
 
-/// Banner atas beranda: animasi Lottie masjid dari file user, di atas
-/// gradasi Material You, dengan sapaan dan pintasan jadwal sholat.
+/// Banner atas beranda: sapaan di area teks sendiri, animasi Lottie
+/// masjid dari file user sebagai ilustrasi di bawahnya, lalu pintasan
+/// jadwal sholat. Tidak ada teks yang ditumpuk di atas animasi.
 class _MosqueBanner extends StatelessWidget {
   const _MosqueBanner({required this.onOpenPrayer, this.savedCityName});
 
@@ -828,76 +831,65 @@ class _MosqueBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final width = MediaQuery.sizeOf(context).width;
-    final bannerHeight = (width * 0.52).clamp(190.0, 300.0);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(32),
-      child: Container(
-        height: bannerHeight,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [scheme.primaryContainer, scheme.tertiaryContainer],
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [scheme.primaryContainer, scheme.tertiaryContainer],
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Jadwal Sholat',
+                  style: textTheme.titleLarge?.copyWith(
+                    color: scheme.onPrimaryContainer,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Lottie.asset(
-              'assets/lottie/mosque_animation.json',
-              fit: BoxFit.cover,
-              alignment: Alignment.bottomCenter,
-              repeat: true,
-              errorBuilder: (context, error, stack) => const SizedBox.shrink(),
-            ),
-            Positioned(
-              left: 20,
-              right: 20,
-              top: 18,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Assalamu’alaikum',
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(color: scheme.onPrimaryContainer),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Lanjutkan tilawah\ndengan tenang.',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      color: scheme.onPrimaryContainer,
-                      fontWeight: FontWeight.w800,
-                      height: 1.15,
-                    ),
-                  ),
-                ],
+          // Ilustrasi dibatasi tingginya dan diisolasi repaint-nya agar
+          // animasi tidak menggambar ulang seluruh layar.
+          RepaintBoundary(
+            child: SizedBox(
+              height: 132,
+              child: Lottie.asset(
+                'assets/lottie/mosque_animation.json',
+                fit: BoxFit.contain,
+                alignment: Alignment.bottomCenter,
+                repeat: true,
+                frameRate: const FrameRate(30),
+                errorBuilder: (context, error, stack) =>
+                    const SizedBox.shrink(),
               ),
             ),
-            Positioned(
-              left: 16,
-              right: 16,
-              bottom: 14,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.tonalIcon(
-                      onPressed: onOpenPrayer,
-                      icon: const Icon(Icons.mosque_outlined),
-                      label: Text(
-                        savedCityName == null
-                            ? 'Atur jadwal sholat'
-                            : 'Jadwal • $savedCityName',
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ),
-                ],
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: FilledButton.tonalIcon(
+              onPressed: onOpenPrayer,
+              icon: const Icon(Icons.mosque_outlined),
+              label: Text(
+                savedCityName == null
+                    ? 'Atur jadwal sholat'
+                    : 'Jadwal • $savedCityName',
+                overflow: TextOverflow.ellipsis,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

@@ -36,7 +36,9 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
   bool scheduling = false;
   bool testingAdhan = false;
   bool searchingLocations = false;
-  DateTime now = DateTime.now();
+  // Countdown hanya me-rebuild kartu countdown, bukan seluruh layar
+  // (banner Lottie, daftar nada, dll. tidak ikut digambar ulang).
+  final ValueNotifier<DateTime> nowNotifier = ValueNotifier(DateTime.now());
   Timer? countdownTimer;
   Timer? searchDebounce;
 
@@ -54,7 +56,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
       }
     });
     countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() => now = DateTime.now());
+      if (mounted) nowNotifier.value = DateTime.now();
     });
     _restoreSavedLocation();
   }
@@ -62,6 +64,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
   @override
   void dispose() {
     countdownTimer?.cancel();
+    nowNotifier.dispose();
     searchDebounce?.cancel();
     previewPlayer.dispose();
     locationController.dispose();
@@ -72,6 +75,29 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
   Future<void> _restoreSavedLocation() async {
     await reminders.initialize();
     final savedCity = readSavedPrayerCity(widget.repository.store.preferences);
+    if (!mounted) return;
+    // Kota tersimpan bisa salah dari versi lama (mis. Kecamatan Bandung
+    // di Tulungagung tersimpan sebagai Kab. Bandung Jawa Barat). Bila
+    // izin lokasi sudah diberikan dan GPS aktif, selesaikan ulang dari
+    // GPS secara diam-diam; gagal -> tetap pakai kota tersimpan.
+    try {
+      final permission = await Geolocator.checkPermission();
+      final granted =
+          permission == LocationPermission.whileInUse ||
+          permission == LocationPermission.always;
+      if (granted && await Geolocator.isLocationServiceEnabled()) {
+        final city = await gps.resolveCity(api);
+        if (!mounted) return;
+        await _selectCity(city, clearSearch: false);
+        return;
+      }
+    } catch (value, stack) {
+      DiagnosticLog.recordWarning(
+        'Penyegaran lokasi GPS otomatis gagal; memakai kota tersimpan.',
+        context: 'prayer.gps.auto_refresh',
+        stack: stack,
+      );
+    }
     if (!mounted || savedCity == null) return;
     await _selectCity(savedCity, clearSearch: false);
   }
@@ -210,7 +236,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
       setState(() {
         schedule = loaded;
         loading = false;
-        now = DateTime.now();
+        nowNotifier.value = DateTime.now();
       });
       // Lokasi berubah: jadwalkan ulang adzan agar selalu sinkron
       // dengan kota terpilih + timezone perangkat.
@@ -456,14 +482,6 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(
-                'Ketuk nada untuk memakainya di pengingat sholat. '
-                'Tombol putar untuk pratinjau.',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
             for (final voice in adhanVoices)
               ListTile(
                 leading: Icon(
@@ -493,12 +511,6 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
         ),
       ),
     );
-  }
-
-  PrayerMoment? _nextPrayer() {
-    final value = schedule;
-    if (value == null) return null;
-    return findNextPrayer(value, now);
   }
 
   @override
@@ -535,7 +547,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                 controller: locationController,
                 textInputAction: TextInputAction.search,
                 decoration: const InputDecoration(
-                  labelText: 'Cari kota atau kabupaten',
+                  hintText: 'Cari kota atau kabupaten',
                   prefixIcon: Icon(Icons.search),
                 ),
                 onChanged: _onLocationQueryChanged,
@@ -599,12 +611,20 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                         ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                   const SizedBox(height: 12),
-                  _PrayerCountdown(moment: _nextPrayer(), now: now),
+                  _PrayerCountdown(
+                    schedule: schedule!,
+                    nowNotifier: nowNotifier,
+                  ),
                   const SizedBox(height: 12),
                   Card(
                     child: Column(
                       children: _notificationPrayerNames
-                          .map((name) => _PrayerTimeRow(name: name))
+                          .map(
+                            (name) => _PrayerTimeRow(
+                              name: name,
+                              time: schedule!.times[name] ?? '--:--',
+                            ),
+                          )
                           .toList(),
                     ),
                   ),
@@ -623,16 +643,6 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                     onPressed: testingAdhan ? null : _testAdhan,
                     icon: const Icon(Icons.volume_up_outlined),
                     label: Text(testingAdhan ? 'Mengirim…' : 'Uji audio adzan'),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Pengingat mengikuti kota terpilih dan timezone '
-                    'perangkat, dan dijadwalkan ulang otomatis saat '
-                    'lokasi atau nada adzan berubah. Notifikasi '
-                    '"Sedang Menunggu Adzan" tampil di lock screen, dan '
-                    'saat waktunya adzan pilihanmu berbunyi dengan '
-                    'tombol Hentikan.',
-                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 12),
                   Card(
@@ -656,10 +666,8 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'Android dan HyperOS bisa membunuh app di '
-                            'latar. Izinkan QuranX berjalan tanpa batas '
-                            'baterai dan aktifkan auto-start supaya alarm '
-                            'adzan tetap tepat waktu setelah reboot.',
+                            'Izinkan latar belakang dan auto-start '
+                            'agar alarm adzan tepat waktu.',
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                           const SizedBox(height: 12),
@@ -739,48 +747,54 @@ String formatPrayerCountdown(Duration remaining) {
 }
 
 class _PrayerCountdown extends StatelessWidget {
-  const _PrayerCountdown({required this.moment, required this.now});
+  const _PrayerCountdown({required this.schedule, required this.nowNotifier});
 
-  final PrayerMoment? moment;
-  final DateTime now;
+  final PrayerSchedule schedule;
+  final ValueNotifier<DateTime> nowNotifier;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    if (moment == null) {
-      return const Card(
-        child: ListTile(
-          leading: Icon(Icons.check_circle_outline),
-          title: Text('Jadwal sholat hari ini selesai'),
-        ),
-      );
-    }
-    final countdown = formatPrayerCountdown(moment!.time.difference(now));
-    return Card(
-      color: theme.colorScheme.primaryContainer,
-      child: ListTile(
-        leading: const Icon(Icons.timer_outlined),
-        title: Text(
-          'Adzan berikutnya: ${PrayerReminderService._displayName(moment!.name)}',
-        ),
-        subtitle: Text(
-          '$countdown • ${moment!.time.hour.toString().padLeft(2, '0')}:${moment!.time.minute.toString().padLeft(2, '0')}',
-        ),
-      ),
+    return ValueListenableBuilder<DateTime>(
+      valueListenable: nowNotifier,
+      builder: (context, now, _) {
+        final moment = findNextPrayer(schedule, now);
+        if (moment == null) {
+          return const Card(
+            child: ListTile(
+              leading: Icon(Icons.check_circle_outline),
+              title: Text('Jadwal sholat hari ini selesai'),
+            ),
+          );
+        }
+        final countdown = formatPrayerCountdown(moment.time.difference(now));
+        return Card(
+          color: theme.colorScheme.primaryContainer,
+          child: ListTile(
+            leading: const Icon(Icons.timer_outlined),
+            title: Text(
+              'Adzan berikutnya: ${PrayerReminderService._displayName(moment.name)}',
+            ),
+            subtitle: Text(
+              '$countdown • ${moment.time.hour.toString().padLeft(2, '0')}:${moment.time.minute.toString().padLeft(2, '0')}',
+            ),
+          ),
+        );
+      },
     );
   }
 }
 
 class _PrayerTimeRow extends StatelessWidget {
-  const _PrayerTimeRow({required this.name});
+  const _PrayerTimeRow({required this.name, required this.time});
 
   final String name;
+  final String time;
 
   @override
   Widget build(BuildContext context) {
-    final state = context.findAncestorStateOfType<_PrayerSettingsScreenState>();
-    final time = state?.schedule?.times[name] ?? '--:--';
     return ListTile(
+      dense: true,
       leading: const Icon(Icons.access_time),
       title: Text(PrayerReminderService._displayName(name)),
       trailing: Text(time, style: Theme.of(context).textTheme.titleMedium),

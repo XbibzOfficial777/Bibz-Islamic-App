@@ -126,6 +126,114 @@ void main() {
     expect(selectPrayerCity('Kecamatan Tulungagung', [city]), city);
   });
 
+  test(
+    'Kecamatan Bandung di Tulungagung tidak jadi Kab. Bandung Jawa Barat',
+    () async {
+      // Koordinat Kec. Bandung, Kab. Tulungagung, Jawa Timur
+      // (sekitar -8.16, 111.79). Reverse-geocode Android untuk titik
+      // itu memberi locality "Bandung" (kecamatan), kabupaten
+      // "Kabupaten Tulungagung", provinsi "Jawa Timur".
+      const latitude = -8.16;
+      const longitude = 111.79;
+      expect(latitude, lessThan(0));
+      expect(longitude, greaterThan(111));
+
+      const kabBandung = PrayerCity(id: '1201', name: 'KAB. BANDUNG');
+      const kotaBandung = PrayerCity(id: '1219', name: 'KOTA BANDUNG');
+      const kabTulungagung = PrayerCity(id: '1629', name: 'KAB. TULUNGAGUNG');
+      final catalog = <String, List<PrayerCity>>{
+        'Kabupaten Tulungagung': [kabTulungagung],
+        'Bandung': [kabBandung, kotaBandung],
+      };
+      final regions = <String, String>{
+        '1201': 'JAWA BARAT',
+        '1219': 'JAWA BARAT',
+        '1629': 'JAWA TIMUR',
+      };
+
+      final city = await resolvePrayerCityFromPlacemark(
+        locality: 'Bandung',
+        subAdministrativeArea: 'Kabupaten Tulungagung',
+        administrativeArea: 'Jawa Timur',
+        searchCities: (query) async => catalog[query] ?? const [],
+        regionOf: (candidate) async => regions[candidate.id] ?? '',
+      );
+
+      expect(city, kabTulungagung);
+    },
+  );
+
+  test('nama sama di provinsi lain ditolak walau locality cocok', () async {
+    // Kabupaten tidak terbaca; hanya locality "Bandung" + provinsi
+    // Jawa Timur. Kandidat Bandung semuanya Jawa Barat -> tidak ada
+    // kota yang dipilih, bukan asal ambil Kab. Bandung.
+    final city = await resolvePrayerCityFromPlacemark(
+      locality: 'Bandung',
+      subAdministrativeArea: null,
+      administrativeArea: 'Jawa Timur',
+      searchCities: (query) async => const [
+        PrayerCity(id: '1201', name: 'KAB. BANDUNG'),
+        PrayerCity(id: '1219', name: 'KOTA BANDUNG'),
+      ],
+      regionOf: (candidate) async => 'JAWA BARAT',
+    );
+    expect(city, isNull);
+  });
+
+  test('selectPrayerCity menolak substring, menerima persis', () {
+    const kabBandungBarat = PrayerCity(id: '1202', name: 'KAB. BANDUNG BARAT');
+    expect(selectPrayerCity('Bandung', [kabBandungBarat]), isNull);
+    expect(
+      selectPrayerCity('Kabupaten Bandung Barat', [kabBandungBarat]),
+      kabBandungBarat,
+    );
+  });
+
+  test('font mono tersimpan dimigrasi sekali ke system sans', () async {
+    SharedPreferences.setMockInitialValues({'font_family': 'mono'});
+    final preferences = await SharedPreferences.getInstance();
+    final store = LocalStore(preferences);
+    expect(store.appearance().fontFamily, 'system');
+    expect(preferences.getString('font_family'), 'system');
+    // Pilihan mono sesudah migrasi tetap dihormati.
+    await preferences.setString('font_family', 'mono');
+    expect(store.appearance().fontFamily, 'mono');
+  });
+
+  testWidgets('form pengaturan tidak overflow di lebar HP sempit', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            children: [
+              AppearanceSettingsCard(
+                appearance: const QuranXAppearance(),
+                onChanged: (_) async {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Tampilan & bacaan'), findsOneWidget);
+    expect(find.text('Tema'), findsOneWidget);
+    expect(find.text('Warna aksen'), findsOneWidget);
+    expect(find.text('Font antarmuka'), findsOneWidget);
+    expect(find.text('System Sans'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    // Label berada di atas field-nya, bukan bertumpuk di dalam field.
+    final labelY = tester.getTopLeft(find.text('Tema')).dy;
+    final fieldY = tester
+        .getTopLeft(find.byType(DropdownButtonFormField<AppThemePreference>))
+        .dy;
+    expect(labelY, lessThan(fieldY));
+  });
+
   test('native adhan uses an explicit Android resource URI', () {
     expect(
       quranxAdhanResourceUri,

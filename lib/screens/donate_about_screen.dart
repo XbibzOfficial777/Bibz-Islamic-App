@@ -280,13 +280,6 @@ class _AboutScreenState extends State<AboutScreen> {
                 icon: const Icon(Icons.code_outlined),
                 label: const Text('Profil GitHub developer'),
               ),
-              const SizedBox(height: 16),
-              Text(
-                'Profil GitHub diperbarui otomatis dari API publik '
-                '(cache 15 menit) dan tetap tampil offline dari cache '
-                'terakhir.',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
             ],
           ),
         ),

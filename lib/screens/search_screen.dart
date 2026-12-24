@@ -145,7 +145,7 @@ class _SearchScreenState extends State<SearchScreen> {
             onChanged: _onQueryChanged,
             onSubmitted: (_) => _search(),
             decoration: InputDecoration(
-              labelText: mode == 'juz'
+              hintText: mode == 'juz'
                   ? 'Nomor Juz (1–30)'
                   : 'Nama atau nomor surah',
               suffixIcon: IconButton(
