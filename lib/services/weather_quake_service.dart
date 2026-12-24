@@ -5,7 +5,7 @@ part of '../main.dart';
 /// - https://api.open-meteo.com/v1/forecast
 /// - https://data.bmkg.go.id/DataMKG/TEWS/autogempa.json
 /// - https://data.bmkg.go.id/DataMKG/TEWS/gempaterkini.json
-/// - Shakemap: https://bmkg-content-inatews.storage.googleapis.com/<file>
+/// - Shakemap: https://bmkg-content-inatews.storage.googleapis.com/FILE
 /// - Fallback lokasi jaringan: https://ipwho.is/
 class WeatherInfo {
   const WeatherInfo({
