@@ -22,7 +22,7 @@ class AppearanceSettingsCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label, style: Theme.of(context).textTheme.labelLarge),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         DropdownButtonFormField<T>(
           initialValue: initialValue,
           isExpanded: true,
@@ -60,11 +60,11 @@ class AppearanceSettingsCard extends StatelessWidget {
               ),
               DropdownMenuItem(
                 value: AppThemePreference.light,
-                child: Text('Light'),
+                child: Text('Terang'),
               ),
               DropdownMenuItem(
                 value: AppThemePreference.dark,
-                child: Text('Dark'),
+                child: Text('Gelap'),
               ),
             ],
             onChanged: (value) {
@@ -126,7 +126,6 @@ class AppearanceSettingsCard extends StatelessWidget {
           ),
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
-            dense: true,
             title: const Text('Tampilkan transliterasi'),
             value: appearance.showTransliteration,
             onChanged: (value) =>
@@ -134,7 +133,6 @@ class AppearanceSettingsCard extends StatelessWidget {
           ),
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
-            dense: true,
             title: const Text('Tampilkan terjemahan'),
             value: appearance.showTranslation,
             onChanged: (value) =>
@@ -142,8 +140,7 @@ class AppearanceSettingsCard extends StatelessWidget {
           ),
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
-            dense: true,
-            title: const Text('Tajwid Mode'),
+            title: const Text('Mode tajwid'),
             value: appearance.tajwidMode,
             onChanged: (value) =>
                 onChanged(appearance.copyWith(tajwidMode: value)),

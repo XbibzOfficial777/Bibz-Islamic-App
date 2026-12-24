@@ -143,7 +143,7 @@ class _WeatherQuakeScreenState extends State<WeatherQuakeScreen> {
             Row(
               children: [
                 Icon(Icons.cloud_outlined, color: scheme.primary),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Text(
                   'Cuaca sekarang',
                   style: Theme.of(context).textTheme.titleMedium,
@@ -226,12 +226,12 @@ class _WeatherQuakeScreenState extends State<WeatherQuakeScreen> {
                                 day.date.substring(5),
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
-                              const SizedBox(height: 6),
+                              const SizedBox(height: 8),
                               Icon(
                                 weatherConditionIcon(day.code),
                                 color: scheme.primary,
                               ),
-                              const SizedBox(height: 6),
+                              const SizedBox(height: 8),
                               Text(
                                 weatherConditionLabel(day.code),
                                 textAlign: TextAlign.center,
@@ -269,7 +269,7 @@ class _WeatherQuakeScreenState extends State<WeatherQuakeScreen> {
             Row(
               children: [
                 Icon(Icons.monitor_heart_outlined, color: scheme.error),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Text(
                   'Gempa terkini BMKG',
                   style: Theme.of(context).textTheme.titleMedium,
@@ -296,7 +296,7 @@ class _WeatherQuakeScreenState extends State<WeatherQuakeScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 16),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -332,7 +332,7 @@ class _WeatherQuakeScreenState extends State<WeatherQuakeScreen> {
                 ],
               ),
               if (value.potential.isNotEmpty) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     Icon(Icons.waves_outlined, color: scheme.primary),
@@ -342,7 +342,7 @@ class _WeatherQuakeScreenState extends State<WeatherQuakeScreen> {
                 ),
               ],
               if (value.shakemapFile.isNotEmpty) ...[
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 Text(
                   'Peta guncangan (shakemap BMKG)',
                   style: Theme.of(context).textTheme.titleSmall,
@@ -382,7 +382,7 @@ class _WeatherQuakeScreenState extends State<WeatherQuakeScreen> {
   Widget _errorRow(String message) => Row(
     children: [
       const Icon(Icons.cloud_off_outlined),
-      const SizedBox(width: 10),
+      const SizedBox(width: 12),
       Expanded(child: Text(message)),
       TextButton(
         onPressed: loading ? null : _load,

@@ -429,7 +429,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                   Icons.location_off_outlined,
                   color: scheme.onErrorContainer,
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     error!,
@@ -491,7 +491,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
               child: Row(
                 children: [
                   Icon(Icons.library_music_outlined, color: scheme.primary),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
                   Text(
                     'Nada adzan',
                     style: Theme.of(context).textTheme.titleMedium,
@@ -549,10 +549,9 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
-              _MosqueBanner(
-                savedCityName: selectedCity?.name,
-                onOpenPrayer: _useGps,
-              ),
+              // Tanpa tombol: aksi lokasi ada tepat di bawahnya,
+              // tidak ada tombol duplikat yang membingungkan.
+              _MosqueBanner(savedCityName: selectedCity?.name),
               const SizedBox(height: 20),
               Text('Lokasi', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 8),
@@ -576,7 +575,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                       size: 16,
                       color: scheme.onSurfaceVariant,
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         detectedLocationUpdatedAt == null
@@ -621,7 +620,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                         child: Row(
                           children: [
                             Icon(Icons.cloud_off_outlined, color: scheme.error),
-                            const SizedBox(width: 10),
+                            const SizedBox(width: 12),
                             Expanded(child: Text(locationSearchError!)),
                           ],
                         ),
@@ -669,15 +668,22 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                   ),
                   const SizedBox(height: 12),
                   Card(
-                    child: Column(
-                      children: _notificationPrayerNames
-                          .map(
-                            (name) => _PrayerTimeRow(
-                              name: name,
-                              time: schedule!.times[name] ?? '--:--',
-                            ),
-                          )
-                          .toList(),
+                    child: ValueListenableBuilder<DateTime>(
+                      valueListenable: nowNotifier,
+                      builder: (context, now, _) {
+                        final next = findNextPrayer(schedule!, now)?.name;
+                        return Column(
+                          children: _notificationPrayerNames
+                              .map(
+                                (name) => _PrayerTimeRow(
+                                  name: name,
+                                  time: schedule!.times[name] ?? '--:--',
+                                  isNext: name == next,
+                                ),
+                              )
+                              .toList(),
+                        );
+                      },
                     ),
                   ),
                   _adhanVoicePicker(context),
@@ -690,7 +696,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                           : 'Aktifkan notifikasi sholat',
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: testingAdhan ? null : _testAdhan,
                     icon: const Icon(Icons.volume_up_outlined),
@@ -709,7 +715,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                                 Icons.battery_saver_outlined,
                                 color: scheme.primary,
                               ),
-                              const SizedBox(width: 10),
+                              const SizedBox(width: 12),
                               Text(
                                 'Agar adzan tidak telat',
                                 style: Theme.of(context).textTheme.titleMedium,
@@ -820,7 +826,13 @@ class _PrayerCountdown extends StatelessWidget {
           );
         }
         final countdown = formatPrayerCountdown(moment.time.difference(now));
-        return Card(
+        return Semantics(
+          label:
+              'Adzan berikutnya ${PrayerReminderService._displayName(moment.name)} '
+              'pukul ${moment.time.hour.toString().padLeft(2, '0')}:'
+              '${moment.time.minute.toString().padLeft(2, '0')}',
+          child: ExcludeSemantics(
+            child: Card(
           color: theme.colorScheme.primaryContainer,
           child: ListTile(
             leading: const Icon(Icons.timer_outlined),
@@ -829,6 +841,11 @@ class _PrayerCountdown extends StatelessWidget {
             ),
             subtitle: Text(
               '$countdown • ${moment.time.hour.toString().padLeft(2, '0')}:${moment.time.minute.toString().padLeft(2, '0')}',
+              style: const TextStyle(
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
             ),
           ),
         );
@@ -838,18 +855,33 @@ class _PrayerCountdown extends StatelessWidget {
 }
 
 class _PrayerTimeRow extends StatelessWidget {
-  const _PrayerTimeRow({required this.name, required this.time});
+  const _PrayerTimeRow({
+    required this.name,
+    required this.time,
+    this.isNext = false,
+  });
 
   final String name;
   final String time;
+  final bool isNext;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return ListTile(
-      dense: true,
-      leading: const Icon(Icons.access_time),
+      tileColor: isNext ? scheme.primaryContainer : null,
+      leading: Icon(
+        isNext ? Icons.notifications_active_outlined : Icons.access_time,
+        color: isNext ? scheme.onPrimaryContainer : null,
+      ),
       title: Text(PrayerReminderService._displayName(name)),
-      trailing: Text(time, style: Theme.of(context).textTheme.titleMedium),
+      subtitle: isNext ? const Text('Berikutnya') : null,
+      trailing: Text(
+        time,
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
     );
   }
 }

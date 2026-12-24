@@ -160,7 +160,7 @@ class _AboutScreenState extends State<AboutScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
-              _MosqueBanner(savedCityName: null, onOpenPrayer: () {}),
+              const _MosqueBanner(),
               const SizedBox(height: 20),
               Text('QuranX', style: Theme.of(context).textTheme.headlineMedium),
               Text(
@@ -201,10 +201,10 @@ class _AboutScreenState extends State<AboutScreen> {
                             style: TextStyle(color: scheme.onSurfaceVariant),
                           ),
                           if (value != null && value.bio.isNotEmpty) ...[
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 8),
                             Text(value.bio),
                           ],
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 12),
                           if (value != null)
                             Wrap(
                               spacing: 8,
@@ -215,21 +215,21 @@ class _AboutScreenState extends State<AboutScreen> {
                                     Icons.people_outline,
                                     size: 18,
                                   ),
-                                  label: Text('${value.followers} followers'),
+                                  label: Text('${value.followers} pengikut'),
                                 ),
                                 Chip(
                                   avatar: const Icon(
                                     Icons.person_add_alt_outlined,
                                     size: 18,
                                   ),
-                                  label: Text('${value.following} following'),
+                                  label: Text('${value.following} mengikuti'),
                                 ),
                                 Chip(
                                   avatar: const Icon(
                                     Icons.folder_outlined,
                                     size: 18,
                                   ),
-                                  label: Text('${value.publicRepos} repos'),
+                                  label: Text('${value.publicRepos} repo'),
                                 ),
                               ],
                             )
@@ -270,9 +270,9 @@ class _AboutScreenState extends State<AboutScreen> {
                   MaterialPageRoute(builder: (_) => const DonateScreen()),
                 ),
                 icon: const Icon(Icons.volunteer_activism_outlined),
-                label: const Text('Donate via Sociabuzz'),
+                label: const Text('Donasi via Sociabuzz'),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: () => launchUrl(
                   Uri.parse(
@@ -394,7 +394,7 @@ class _DonateScreenState extends State<DonateScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Donate'),
+          title: const Text('Donasi'),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: _handleBack,

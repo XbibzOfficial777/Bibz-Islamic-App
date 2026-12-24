@@ -194,6 +194,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         ),
         Expanded(
           child: ListView.builder(
+            cacheExtent: 600,
             itemCount: surahCatalog.length,
             itemBuilder: (context, index) {
               final summary = surahCatalog[index];

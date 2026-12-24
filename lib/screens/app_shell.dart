@@ -102,7 +102,9 @@ class _BibzAppState extends State<BibzApp> {
       fontFamily: appearance.resolvedFontFamily,
       colorScheme: scheme,
       useMaterial3: true,
-      visualDensity: VisualDensity.adaptivePlatformDensity,
+      // Target sentuh tidak menyusut di perangkat mana pun.
+      visualDensity: VisualDensity.standard,
+      textTheme: _textTheme(brightness),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
           TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
@@ -159,6 +161,7 @@ class _BibzAppState extends State<BibzApp> {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
+        height: 72,
         elevation: 0,
         backgroundColor: scheme.surfaceContainer,
         indicatorColor: scheme.secondaryContainer,
@@ -182,8 +185,98 @@ class _BibzAppState extends State<BibzApp> {
       ),
       chipTheme: ChipThemeData(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      ),
+      listTileTheme: ListTileThemeData(
+        minTileHeight: 56,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        iconColor: scheme.onSurfaceVariant,
+        titleTextStyle: TextStyle(
+          color: scheme.onSurface, fontSize: 16, height: 1.4,
+          fontWeight: FontWeight.w600),
+        subtitleTextStyle: TextStyle(
+          color: scheme.onSurfaceVariant, fontSize: 13, height: 1.4),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          tapTargetSize: MaterialTapTargetSize.padded,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24)),
+          textStyle: const TextStyle(
+            fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbIcon: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? const Icon(Icons.check, size: 16)
+              : null,
+        ),
+      ),
+      sliderTheme: SliderThemeData(
+        trackHeight: 6,
+        activeTrackColor: scheme.primary,
+        inactiveTrackColor: scheme.surfaceContainerHighest,
+        thumbColor: scheme.primary,
+        overlayColor: scheme.primary.withValues(alpha: 0.12),
+      ),
+      dividerTheme: DividerThemeData(
+        color: scheme.outlineVariant.withValues(alpha: 0.6),
+        thickness: 1,
+        space: 24,
+      ),
+      dialogTheme: DialogThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        titleTextStyle: TextStyle(
+          color: scheme.onSurface, fontSize: 20, height: 1.3,
+          fontWeight: FontWeight.w700),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: scheme.surfaceContainerLow,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        showDragHandle: true,
+      ),
+      drawerTheme: DrawerThemeData(
+        backgroundColor: scheme.surfaceContainerLow,
+        width: 320,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.horizontal(right: Radius.circular(28)),
+        ),
       ),
     );
+  }
+
+  TextTheme _textTheme(Brightness brightness) {
+    final base = brightness == Brightness.dark
+        ? Typography.material2021().white
+        : Typography.material2021().black;
+    return base.copyWith(
+      headlineMedium: base.headlineMedium?.copyWith(
+        fontSize: 28, height: 1.2, fontWeight: FontWeight.w800),
+      headlineSmall: base.headlineSmall?.copyWith(
+        fontSize: 24, height: 1.25, fontWeight: FontWeight.w800),
+      titleLarge: base.titleLarge?.copyWith(
+        fontSize: 22, height: 1.27, fontWeight: FontWeight.w700),
+      titleMedium: base.titleMedium?.copyWith(
+        fontSize: 16, height: 1.4, fontWeight: FontWeight.w700),
+      titleSmall: base.titleSmall?.copyWith(
+        fontSize: 14, height: 1.4, fontWeight: FontWeight.w600),
+      bodyLarge: base.bodyLarge?.copyWith(fontSize: 16, height: 1.5),
+      bodyMedium: base.bodyMedium?.copyWith(fontSize: 14, height: 1.45),
+      bodySmall: base.bodySmall?.copyWith(fontSize: 12, height: 1.4),
+      labelLarge: base.labelLarge?.copyWith(
+        fontSize: 14, height: 1.35, fontWeight: FontWeight.w600),
+    ).apply(fontFamily: appearance.resolvedFontFamily);
   }
 
   @override
@@ -194,11 +287,17 @@ class _BibzAppState extends State<BibzApp> {
       themeMode: appearance.themeMode,
       theme: _theme(lightDynamic, Brightness.light),
       darkTheme: _theme(darkDynamic, Brightness.dark),
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context)
-            .copyWith(textScaler: TextScaler.linear(appearance.textScale)),
-        child: child ?? const SizedBox.shrink(),
-      ),
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        // Skala teks sistem (aksesibilitas) tidak ditimpa; pilihan
+        // user mengalikannya, dibatasi agar layout tidak pecah.
+        final scale = (media.textScaler.scale(1) * appearance.textScale)
+            .clamp(0.85, 2.0);
+        return MediaQuery(
+          data: media.copyWith(textScaler: TextScaler.linear(scale)),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: HomeScreen(
         repository: widget.repository,
         appearance: appearance,
@@ -442,7 +541,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             _drawerItem(
               context,
               icon: Icons.volunteer_activism_outlined,
-              label: 'Donate',
+              label: 'Donasi',
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const DonateScreen()),
@@ -482,7 +581,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ),
       actions: [
         IconButton(
-          tooltip: 'Search',
+          tooltip: 'Cari',
           onPressed: () => Navigator.push(
             context,
             MaterialPageRoute(
@@ -510,7 +609,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     vertical: 8,
                   ),
                   child: const Text(
-                    'Offline mode: hanya data dan audio yang sudah diunduh yang tersedia.',
+                    'Offline. Hanya data yang sudah diunduh yang tersedia.',
                   ),
                 ),
         ),
@@ -518,13 +617,35 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 880),
-              child: IndexedStack(
-                index: tab,
+              child: Stack(
                 children: [
-                  _homeTab(context),
-                  _quranTab(context),
-                  _bookmarksTab(context),
-                  _settingsTab(context),
+                  for (var i = 0; i < 4; i++)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        ignoring: tab != i,
+                        child: ExcludeSemantics(
+                          excluding: tab != i,
+                          child: AnimatedOpacity(
+                            opacity: tab == i ? 1 : 0,
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOutCubic,
+                            child: AnimatedSlide(
+                              offset: tab == i
+                                  ? Offset.zero
+                                  : const Offset(0, 0.015),
+                              duration: const Duration(milliseconds: 220),
+                              curve: Curves.easeOutCubic,
+                              child: switch (i) {
+                                0 => _homeTab(context),
+                                1 => _quranTab(context),
+                                2 => _bookmarksTab(context),
+                                _ => _settingsTab(context),
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -539,7 +660,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         NavigationDestination(
           icon: Icon(Icons.home_outlined),
           selectedIcon: Icon(Icons.home),
-          label: 'Home',
+          label: 'Beranda',
         ),
         NavigationDestination(
           icon: Icon(Icons.menu_book_outlined),
@@ -554,7 +675,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         NavigationDestination(
           icon: Icon(Icons.settings_outlined),
           selectedIcon: Icon(Icons.settings),
-          label: 'Settings',
+          label: 'Pengaturan',
         ),
       ],
     ),
@@ -567,11 +688,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     required VoidCallback onTap,
   }) {
     return ListTile(
-      dense: true,
-      visualDensity: VisualDensity.compact,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       leading: Icon(icon),
-      title: Text(label, style: Theme.of(context).textTheme.titleSmall),
+      title: Text(label),
       onTap: () {
         Navigator.pop(context);
         onTap();
@@ -586,6 +705,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       padding: const EdgeInsets.all(20),
       children: [
         _MosqueBanner(
+          active: tab == 0,
           savedCityName: savedCity?.name,
           onOpenPrayer: () => Navigator.push(
             context,
@@ -595,7 +715,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
         if (last != null)
           Card(
             child: ListTile(
@@ -610,7 +730,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
             ),
           ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
         TextField(
           controller: searchController,
           onSubmitted: runSearch,
@@ -649,9 +769,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
         ],
         const SizedBox(height: 24),
-        const Text(
+        Text(
           'Surah pilihan',
-          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+          style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: 8),
         ...surahCatalog.take(5).map((surah) => _surahTile(context, surah)),
@@ -661,14 +781,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _quranTab(BuildContext context) => ListView.builder(
     padding: const EdgeInsets.all(12),
+    cacheExtent: 600,
     itemCount: surahCatalog.length + 1,
     itemBuilder: (context, index) {
       if (index == 0) {
-        return const Padding(
-          padding: EdgeInsets.fromLTRB(8, 8, 8, 14),
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
           child: Text(
             '114 Surah',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+            style: Theme.of(context).textTheme.headlineSmall,
           ),
         );
       }
@@ -695,15 +816,39 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _bookmarksTab(BuildContext context) {
     final values = widget.repository.store.bookmarks();
-    if (values.isEmpty) return const Center(child: Text('Belum ada bookmark.'));
+    if (values.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.bookmark_border,
+                size: 40,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Belum ada bookmark.',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        const Padding(
-          padding: EdgeInsets.all(8),
+        Padding(
+          padding: const EdgeInsets.all(8),
           child: Text(
             'Bookmark',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+            style: Theme.of(context).textTheme.headlineSmall,
           ),
         ),
         ...values.map((key) {
@@ -722,9 +867,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget _settingsTab(BuildContext context) => ListView(
     padding: const EdgeInsets.all(20),
     children: [
-      const Text(
+      Text(
         'Pengaturan',
-        style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+        style: Theme.of(context).textTheme.headlineSmall,
       ),
       const SizedBox(height: 16),
       AppearanceSettingsCard(
@@ -770,7 +915,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       Card(
         child: ListTile(
           leading: const Icon(Icons.volunteer_activism_outlined),
-          title: const Text('Donate'),
+          title: const Text('Donasi'),
           subtitle: const Text('Sociabuzz'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.push(
@@ -816,10 +961,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 /// masjid dari file user sebagai ilustrasi di bawahnya, lalu pintasan
 /// jadwal sholat. Tidak ada teks yang ditumpuk di atas animasi.
 class _MosqueBanner extends StatefulWidget {
-  const _MosqueBanner({required this.onOpenPrayer, this.savedCityName});
+  const _MosqueBanner({this.onOpenPrayer, this.savedCityName, this.active = true});
 
-  final VoidCallback onOpenPrayer;
+  /// Null = banner hanya menampilkan lokasi, tanpa tombol aksi
+  /// (layar Jadwal Sholat/Tentang tidak butuh tombol duplikat/mati).
+  final VoidCallback? onOpenPrayer;
   final String? savedCityName;
+
+  /// False saat tab lain aktif: animasi Lottie berhenti total.
+  final bool active;
 
   @override
   State<_MosqueBanner> createState() => _MosqueBannerState();
@@ -843,9 +993,17 @@ class _MosqueBannerState extends State<_MosqueBanner>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final animate = state == AppLifecycleState.resumed;
+    final animate = state == AppLifecycleState.resumed && widget.active;
     if (animate != _animate && mounted) {
       setState(() => _animate = animate);
+    }
+  }
+
+  @override
+  void didUpdateWidget(_MosqueBanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active != widget.active) {
+      _animate = widget.active;
     }
   }
 
@@ -891,7 +1049,7 @@ class _MosqueBannerState extends State<_MosqueBanner>
                 fit: BoxFit.contain,
                 alignment: Alignment.bottomCenter,
                 repeat: true,
-                animate: _animate,
+                animate: _animate && widget.active,
                 frameRate: const FrameRate(24),
                 renderCache: RenderCache.drawingCommands,
                 errorBuilder: (context, error, stack) =>
@@ -899,19 +1057,22 @@ class _MosqueBannerState extends State<_MosqueBanner>
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-            child: FilledButton.tonalIcon(
-              onPressed: widget.onOpenPrayer,
-              icon: const Icon(Icons.mosque_outlined),
-              label: Text(
-                widget.savedCityName == null
-                    ? 'Atur jadwal sholat'
-                    : 'Jadwal • ${widget.savedCityName}',
-                overflow: TextOverflow.ellipsis,
+          if (widget.onOpenPrayer != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: FilledButton.tonalIcon(
+                onPressed: widget.onOpenPrayer,
+                icon: const Icon(Icons.mosque_outlined),
+                label: Text(
+                  widget.savedCityName == null
+                      ? 'Atur jadwal sholat'
+                      : 'Jadwal • ${widget.savedCityName}',
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
-          ),
+            )
+          else
+            const SizedBox(height: 12),
         ],
       ),
     );

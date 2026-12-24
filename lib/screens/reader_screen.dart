@@ -150,7 +150,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
       appBar: AppBar(title: Text(data.nameLatin)),
       body: ListView.builder(
         controller: scrollController,
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        cacheExtent: 800,
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         itemCount: data.ayahs.length + 1,
         itemBuilder: (context, index) {
           if (index == 0) return _header(data);
@@ -161,7 +162,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 
   Widget _header(Surah data) => Padding(
-    padding: const EdgeInsets.fromLTRB(8, 8, 8, 18),
+    padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -200,7 +201,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -231,22 +232,23 @@ class _ReaderScreenState extends State<ReaderScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            Row(
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 FilledButton.tonalIcon(
                   onPressed: () => _playAyah(ayah),
                   icon: const Icon(Icons.play_arrow),
                   label: const Text('Putar audio'),
                 ),
-                const SizedBox(width: 8),
                 if (widget.audio.playing && widget.audio.currentSource != null)
                   OutlinedButton.icon(
                     onPressed: widget.audio.pause,
                     icon: const Icon(Icons.pause),
                     label: const Text('Jeda'),
                   ),
-                const Spacer(),
                 if (widget.appearance.tajwidMode)
                   IconButton(
                     tooltip: 'Analisis Tajwid',
@@ -270,19 +272,24 @@ class _ReaderScreenState extends State<ReaderScreen> {
               style: const TextStyle(fontSize: 29, height: 1.8),
             ),
             if (tajwidAyah == ayah.number) TajwidPanel(text: ayah.arabic),
-            const SizedBox(height: 8),
-            Text(
-              ayah.transliteration,
-              style: TextStyle(
-                fontStyle: FontStyle.italic,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+            if (widget.appearance.showTransliteration) ...[
+              const SizedBox(height: 8),
+              Text(
+                ayah.transliteration,
+                style: TextStyle(
+                  fontStyle: FontStyle.italic,
+                  height: 1.5,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              ayah.translation,
-              style: const TextStyle(fontSize: 16, height: 1.5),
-            ),
+            ],
+            if (widget.appearance.showTranslation) ...[
+              const SizedBox(height: 8),
+              Text(
+                ayah.translation,
+                style: const TextStyle(fontSize: 16, height: 1.5),
+              ),
+            ],
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerRight,
