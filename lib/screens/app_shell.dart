@@ -365,7 +365,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
-  final UpdateChecker _updateChecker = UpdateChecker();
+  late final UpdateChecker _updateChecker;
   Timer? _updateTimer;
   bool _updateDialogOpen = false;
   int tab = 0;
@@ -376,6 +376,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    _updateChecker = UpdateChecker(
+      preferences: widget.repository.store.preferences,
+    );
     WidgetsBinding.instance.addObserver(this);
     // Trigger update sinkron: cek saat app terbuka, berkala tiap
     // 15 menit, dan setiap kembali ke foreground — tanpa perlu
@@ -412,7 +415,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (update == null || !mounted || _updateDialogOpen) return;
     _updateDialogOpen = true;
     try {
-      await showModalBottomSheet<void>(
+      final result = await showModalBottomSheet<String>(
         context: context,
         isScrollControlled: true,
         showDragHandle: true,
@@ -421,6 +424,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           preferences: widget.repository.store.preferences,
         ),
       );
+      // "Nanti": jangan munculkan sheet versi yang sama lagi
+      // selama 24 jam, termasuk cek berkala dan saat resume.
+      if (result == 'later') await _updateChecker.snooze(update.version);
     } finally {
       _updateDialogOpen = false;
     }
@@ -1331,7 +1337,9 @@ class _UpdateSheetState extends State<_UpdateSheet> {
               children: [
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: _busy ? null : () => Navigator.pop(context),
+                    onPressed: _busy
+                        ? null
+                        : () => Navigator.pop(context, 'later'),
                     child: const Text('Nanti'),
                   ),
                 ),
