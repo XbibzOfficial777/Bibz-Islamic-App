@@ -846,11 +846,7 @@ void storageTests() {
         addTearDown(tester.view.reset);
         await tester.pumpWidget(
           MaterialApp(
-            theme: quranxTheme(
-              const QuranXAppearance(),
-              null,
-              Brightness.dark,
-            ),
+            theme: quranxTheme(const QuranXAppearance(), null, Brightness.dark),
             home: MediaQuery(
               data: MediaQueryData(textScaler: TextScaler.linear(scale)),
               child: Scaffold(

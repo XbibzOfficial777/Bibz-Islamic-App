@@ -171,18 +171,14 @@ ThemeData quranxTheme(
         // tombol di trailing ListTile/dialog merebut seluruh lebar
         // dan teks di sebelahnya terjepit satu huruf per baris.
         minimumSize: const Size(0, 52),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(28),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(0, 52),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(28),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
@@ -200,10 +196,7 @@ ThemeData quranxTheme(
         borderRadius: BorderRadius.circular(28),
         borderSide: BorderSide(color: scheme.primary, width: 2),
       ),
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 20,
-        vertical: 16,
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
     ),
     navigationBarTheme: NavigationBarThemeData(
       height: 72,
@@ -259,9 +252,7 @@ ThemeData quranxTheme(
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         minimumSize: const Size(48, 48),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
       ),
     ),
@@ -310,10 +301,7 @@ ThemeData quranxTheme(
   );
 }
 
-TextTheme _quranxTextTheme(
-  QuranXAppearance appearance,
-  Brightness brightness,
-) {
+TextTheme _quranxTextTheme(QuranXAppearance appearance, Brightness brightness) {
   final base = brightness == Brightness.dark
       ? Typography.material2021().white
       : Typography.material2021().black;
@@ -355,7 +343,6 @@ TextTheme _quranxTextTheme(
       )
       .apply(fontFamily: appearance.resolvedFontFamily);
 }
-
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
