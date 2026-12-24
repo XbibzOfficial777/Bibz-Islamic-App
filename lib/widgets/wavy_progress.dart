@@ -223,30 +223,25 @@ class _WavyCircularPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final baseRadius = size.shortestSide / 2 - 4;
-    final stroke = size.shortestSide < 24 ? 2.5 : 4.0;
+    final scale = size.shortestSide / 40;
+    final baseRadius = size.shortestSide / 2 - 3.5 * scale;
+    final stroke = size.shortestSide < 24 ? 2.0 : 3.0;
+    // Amplitudo kecil agar ring tetap terbaca sebagai lingkaran,
+    // gelombang lembut mengelilinginya seperti M3 Expressive.
+    // Tanpa track/ghost circle di belakangnya.
+    final amplitude = 0.9 * scale;
 
-    // Track lingkaran rata.
-    canvas.drawCircle(
-      center,
-      baseRadius,
-      Paint()
-        ..color = trackColor
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = stroke,
-    );
-
-    // Busur aktif bergelombang: radius berosilasi sinus sepanjang busur,
-    // busur berputar mengikuti fase.
     final path = Path();
     final startAngle = phase * 2 * math.pi - math.pi / 2;
-    const sweep = math.pi * 1.35;
-    const steps = 72;
+    const sweep = math.pi * 1.67;
+    const waves = 7;
+    const steps = 180;
     for (var i = 0; i <= steps; i++) {
       final t = i / steps;
       final angle = startAngle + sweep * t;
       final radius =
-          baseRadius + 2.2 * math.sin(t * math.pi * 6 - phase * 2 * math.pi);
+          baseRadius +
+          amplitude * math.sin(t * math.pi * 2 * waves - phase * 2 * math.pi);
       final point = Offset(
         center.dx + radius * math.cos(angle),
         center.dy + radius * math.sin(angle),
@@ -263,11 +258,12 @@ class _WavyCircularPainter extends CustomPainter {
         ..color = color
         ..style = PaintingStyle.stroke
         ..strokeWidth = stroke
-        ..strokeCap = StrokeCap.round,
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
     );
   }
 
   @override
   bool shouldRepaint(_WavyCircularPainter old) =>
-      old.phase != phase || old.color != color || old.trackColor != trackColor;
+      old.phase != phase || old.color != color;
 }
