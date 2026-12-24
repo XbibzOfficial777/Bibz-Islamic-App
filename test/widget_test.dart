@@ -271,9 +271,13 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     // Detail teknis dilipat secara default (tidak memenuhi layar).
-    await tester.scrollUntilVisible(find.text('Detail teknis'), 200);
+    await tester.scrollUntilVisible(
+      find.text('Detail teknis').first,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Detail teknis'), findsOneWidget);
-    await tester.tap(find.text('Detail teknis'));
+    await tester.tap(find.text('Detail teknis').first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.textContaining('visible diagnostics warning'), findsWidgets);
