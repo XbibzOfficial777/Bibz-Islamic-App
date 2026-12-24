@@ -379,6 +379,76 @@ void main() {
     expect(requests, requestsBefore);
   });
 
+  test(
+    'cleanup APK: versi terpasang dihapus, siap-pasang dipertahankan',
+    () async {
+      // Logika keputusan murni.
+      expect(
+        shouldDeleteDownloadedApk(
+          fileVersion: '1.8.3',
+          installedVersion: '1.8.4',
+        ),
+        isTrue,
+      );
+      expect(
+        shouldDeleteDownloadedApk(
+          fileVersion: '1.8.4',
+          installedVersion: '1.8.4',
+        ),
+        isTrue,
+      );
+      expect(
+        shouldDeleteDownloadedApk(
+          fileVersion: '1.8.5',
+          installedVersion: '1.8.4',
+        ),
+        isFalse,
+      );
+      expect(
+        shouldDeleteDownloadedApk(fileVersion: null, installedVersion: '1.8.4'),
+        isFalse,
+      );
+
+      // Sudah ter-update ke 1.8.4: APK 1.8.3 yang kemarin diunduh dibuang.
+      SharedPreferences.setMockInitialValues({
+        'update_download_state_v1':
+            '{"version":"1.8.3","asset":"quranx-arm64-release.apk",'
+            '"downloaded":1000,"total":1000,"complete":true}',
+      });
+      final preferences = await SharedPreferences.getInstance();
+      final dir = await Directory.systemTemp.createTemp('quranx-cleanup-');
+      addTearDown(() => dir.delete(recursive: true));
+      final updatesDir = Directory('${dir.path}/updates');
+      await updatesDir.create(recursive: true);
+      final apk = File('${updatesDir.path}/quranx-arm64-release.apk');
+      await apk.writeAsBytes(List<int>.filled(1000, 7));
+      final downloader = UpdateDownloader(
+        preferences: preferences,
+        directoryProvider: () async => dir,
+      );
+      final deleted = await downloader.cleanupInstalledUpdates(
+        installedVersion: '1.8.4',
+      );
+      expect(deleted, 1);
+      expect(await apk.exists(), isFalse);
+      expect(preferences.getString('update_download_state_v1'), isNull);
+
+      // Belum terpasang (terpasang 1.8.3, unduhan 1.8.4 siap-pasang):
+      // berkas wajib dipertahankan.
+      await preferences.setString(
+        'update_download_state_v1',
+        '{"version":"1.8.4","asset":"quranx-arm64-release.apk",'
+            '"downloaded":1000,"total":1000,"complete":true}',
+      );
+      await apk.writeAsBytes(List<int>.filled(1000, 7));
+      final kept = await downloader.cleanupInstalledUpdates(
+        installedVersion: '1.8.3',
+      );
+      expect(kept, 0);
+      expect(await apk.exists(), isTrue);
+    },
+  );
+
   testWidgets('loading wavy tampil dan berhenti saat reduce-motion', (
     tester,
   ) async {
@@ -682,7 +752,8 @@ void main() {
     expect(compareVersions('v1.8.2-animation', '1.8.0'), greaterThan(0));
     expect(compareVersions('v1.8.2-animation', '1.8.2'), greaterThan(0));
     expect(compareVersions('v1.8.3', '1.8.2-animation'), greaterThan(0));
-    expect(compareVersions('v1.8.3', appVersion), 0);
+    expect(compareVersions('v1.8.4', appVersion), 0);
+    expect(compareVersions('v1.8.3', appVersion), lessThan(0));
     expect(compareVersions('v1.8.3', '1.8.2-animation'), greaterThan(0));
     expect(
       compareVersions('v1.8.2-animation.1', '1.8.2-animation'),

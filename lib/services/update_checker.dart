@@ -1,6 +1,6 @@
 part of '../main.dart';
 
-const appVersion = '1.8.3';
+const appVersion = '1.8.4';
 const _updateRepo = 'XbibzOfficial777/QuranX';
 
 class UpdateAsset {
@@ -140,6 +140,17 @@ bool isReadyToInstall({
 
 enum UpdatePhase { available, downloading, readyToInstall, failed }
 
+/// APK unduhan yang versinya sudah terpasang (atau lebih lama) boleh
+/// dihapus agar tidak memenuhi memori; unduhan versi lebih baru yang
+/// belum terpasang (siap-pasang) wajib dipertahankan.
+bool shouldDeleteDownloadedApk({
+  required String? fileVersion,
+  required String installedVersion,
+}) {
+  if (fileVersion == null || fileVersion.isEmpty) return false;
+  return compareVersions(fileVersion, installedVersion) <= 0;
+}
+
 class UpdateDownloadState {
   const UpdateDownloadState({
     required this.phase,
@@ -166,8 +177,11 @@ class UpdateDownloader {
     http.Client? client,
     Future<Directory> Function()? directoryProvider,
   }) : _client = client ?? http.Client(),
-       _directoryProvider =
-           directoryProvider ?? getApplicationDocumentsDirectory;
+       // getApplicationSupportDirectory = files/ di Android, sama dengan
+       // root FileProvider (<files-path path="updates/">). Direktori
+       // documents lama (app_flutter/updates) TIDAK tercakup FileProvider
+       // sehingga installer gagal dibuka — itu bug "tidak bisa pasang".
+       _directoryProvider = directoryProvider ?? getApplicationSupportDirectory;
 
   final SharedPreferences preferences;
   final http.Client _client;
@@ -181,6 +195,92 @@ class UpdateDownloader {
     final dir = Directory('${root.path}/updates');
     await dir.create(recursive: true);
     return dir;
+  }
+
+  /// Lokasi unduhan versi lama (app_flutter/updates) yang tidak
+  /// tercakup FileProvider; hanya untuk migrasi + cleanup.
+  Future<Directory?> _legacyUpdateDir() async {
+    try {
+      final root = await getApplicationDocumentsDirectory();
+      final dir = Directory('${root.path}/updates');
+      return await dir.exists() ? dir : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Pindahkan APK/.part dari lokasi lama ke lokasi yang bisa dibuka
+  /// installer, supaya unduhan yang sudah selesai tidak diunduh ulang.
+  Future<void> _migrateLegacyDownloads() async {
+    final legacy = await _legacyUpdateDir();
+    if (legacy == null) return;
+    final dir = await _updateDir();
+    if (legacy.path == dir.path) return;
+    await for (final entity in legacy.list()) {
+      if (entity is! File) continue;
+      final name = entity.path.split('/').last;
+      if (!name.endsWith('.apk') && !name.endsWith('.apk.part')) continue;
+      final target = File('${dir.path}/$name');
+      try {
+        if (await target.exists()) {
+          await entity.delete();
+        } else {
+          await entity.rename(target.path);
+        }
+      } catch (_) {
+        try {
+          await entity.copy(target.path);
+          await entity.delete();
+        } catch (_) {}
+      }
+    }
+  }
+
+  /// Hapus berkas .apk/.part hasil unduhan yang versinya sudah
+  /// terpasang atau lebih lama (termasuk sisa lokasi lama), supaya
+  /// tidak memenuhi memori setelah update berhasil. Unduhan versi
+  /// lebih baru yang belum terpasang dipertahankan.
+  /// Mengembalikan jumlah berkas yang dihapus.
+  Future<int> cleanupInstalledUpdates({
+    String installedVersion = appVersion,
+  }) async {
+    var deleted = 0;
+    final saved = _savedState();
+    final savedVersion = saved?['version'] as String?;
+    final savedAsset = saved?['asset'] as String?;
+    final dirs = <Directory>[await _updateDir()];
+    final legacy = await _legacyUpdateDir();
+    if (legacy != null && legacy.path != dirs.first.path) dirs.add(legacy);
+    for (final dir in dirs) {
+      if (!await dir.exists()) continue;
+      await for (final entity in dir.list()) {
+        if (entity is! File) continue;
+        final name = entity.path.split('/').last;
+        final isApk = name.endsWith('.apk');
+        final isPart = name.endsWith('.apk.part');
+        if (!isApk && !isPart) continue;
+        final baseName = isPart ? name.substring(0, name.length - 5) : name;
+        // Versi berkas diketahui dari state unduhan; berkas tanpa
+        // state yang jelas tidak dihapus (bisa jadi siap-pasang).
+        final fileVersion = baseName == savedAsset ? savedVersion : null;
+        if (shouldDeleteDownloadedApk(
+          fileVersion: fileVersion,
+          installedVersion: installedVersion,
+        )) {
+          try {
+            await entity.delete();
+            deleted++;
+          } catch (_) {}
+        }
+      }
+    }
+    if (shouldDeleteDownloadedApk(
+      fileVersion: savedVersion,
+      installedVersion: installedVersion,
+    )) {
+      await preferences.remove(_stateKey);
+    }
+    return deleted;
   }
 
   Map<String, dynamic>? _savedState() {
@@ -220,6 +320,7 @@ class UpdateDownloader {
     AppUpdate update,
     UpdateAsset asset,
   ) async {
+    await _migrateLegacyDownloads();
     final dir = await _updateDir();
     final file = File('${dir.path}/${asset.name}');
     final part = File('${file.path}.part');
@@ -428,13 +529,18 @@ class UpdateDownloader {
     return ready;
   }
 
-  /// Buka installer Android. false = izin install belum diberikan,
-  /// pengaturan izin dibuka untuk user.
-  Future<bool> install(String filePath) async {
-    final result = await _installChannel.invokeMethod<bool>('installApk', {
-      'path': filePath,
-    });
-    return result ?? false;
+  /// Buka installer Android. Hasil: 'started' (installer terbuka),
+  /// 'permission' (izin install belum diberikan, pengaturan dibuka),
+  /// 'not_found' (berkas hilang), 'no_installer', atau 'failed'.
+  Future<String> install(String filePath) async {
+    try {
+      final result = await _installChannel.invokeMethod<String>('installApk', {
+        'path': filePath,
+      });
+      return result ?? 'failed';
+    } on PlatformException {
+      return 'failed';
+    }
   }
 
   void dispose() => _client.close();

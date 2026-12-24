@@ -247,6 +247,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     // Trigger update sinkron: cek saat app terbuka, berkala tiap
     // 15 menit, dan setiap kembali ke foreground — tanpa perlu
     // tutup-buka aplikasi.
+    unawaited(_cleanupDownloadedUpdates());
     unawaited(_checkForUpdate());
     _updateTimer = Timer.periodic(
       const Duration(minutes: 15),
@@ -257,7 +258,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      // Setelah kembali dari installer, APK yang versinya sudah
+      // terpasang dibersihkan agar tidak memenuhi memori.
+      unawaited(_cleanupDownloadedUpdates());
       unawaited(_checkForUpdate());
+    }
+  }
+
+  Future<void> _cleanupDownloadedUpdates() async {
+    try {
+      await UpdateDownloader(preferences: widget.repository.store.preferences)
+          .cleanupInstalledUpdates();
+    } catch (_) {
+      // Cleanup tidak boleh mengganggu app.
     }
   }
 
@@ -998,25 +1011,32 @@ class _UpdateSheetState extends State<_UpdateSheet> {
   }
 
   Future<void> _install(String path) async {
-    try {
-      final started = await _downloader.install(path);
-      if (!started && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Izinkan QuranX memasang aplikasi, lalu ketuk Pasang lagi.',
-            ),
-          ),
-        );
-      }
-    } catch (error, stack) {
-      DiagnosticLog.record(error, stack, context: 'update.install');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Installer tidak dapat dibuka.')),
-        );
-      }
+    final status = await _downloader.install(path);
+    if (!mounted || status == 'started') return;
+    final message = switch (status) {
+      'permission' =>
+        'Izinkan QuranX memasang aplikasi di pengaturan yang terbuka, '
+            'lalu kembali dan ketuk Pasang lagi.',
+      'not_found' =>
+        'Berkas update tidak ditemukan. Ketuk Update untuk mengunduh ulang.',
+      'no_installer' =>
+        'Tidak ada aplikasi installer di perangkat ini. '
+            'Unduh APK dari halaman Release GitHub lalu pasang manual.',
+      _ =>
+        'Installer tidak dapat dibuka. Coba ketuk Pasang lagi; bila tetap '
+            'gagal, unduh ulang update-nya.',
+    };
+    if (status == 'not_found') {
+      setState(
+        () => _state = UpdateDownloadState(
+          phase: UpdatePhase.available,
+          downloaded: 0,
+          total: _asset?.size ?? 0,
+        ),
+      );
     }
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   String get _buttonLabel {
