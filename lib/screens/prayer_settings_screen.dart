@@ -23,6 +23,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
   final locationController = TextEditingController();
   late final PrayerReminderService reminders;
   PrayerCity? selectedCity;
+  String? detectedLocationLabel;
   PrayerSchedule? schedule;
   List<PrayerCity> searchResults = const [];
   String? error;
@@ -46,6 +47,9 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
   void initState() {
     super.initState();
     reminders = PrayerReminderService(widget.repository.store.preferences);
+    detectedLocationLabel = widget.repository.store.preferences.getString(
+      'detected_location_label',
+    );
     selectedVoice = adhanVoiceById(
       widget.repository.store.preferences.getString(adhanVoiceIdKey),
     );
@@ -87,6 +91,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
           permission == LocationPermission.always;
       if (granted && await Geolocator.isLocationServiceEnabled()) {
         final city = await gps.resolveCity(api);
+        await _saveDetectionLabel();
         if (!mounted) return;
         await _selectCity(city, clearSearch: false);
         return;
@@ -100,6 +105,16 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
     }
     if (!mounted || savedCity == null) return;
     await _selectCity(savedCity, clearSearch: false);
+  }
+
+  Future<void> _saveDetectionLabel() async {
+    final label = gps.lastDetection?.label;
+    if (label == null) return;
+    await widget.repository.store.preferences.setString(
+      'detected_location_label',
+      label,
+    );
+    if (mounted) setState(() => detectedLocationLabel = label);
   }
 
   Future<void> _showLocationRecovery(Object value) async {
@@ -159,6 +174,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
     });
     try {
       final city = await gps.resolveCity(api);
+      await _saveDetectionLabel();
       await _selectCity(city);
     } catch (value, stack) {
       DiagnosticLog.record(value, stack, context: 'prayer.gps');
@@ -542,6 +558,26 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                     : const Icon(Icons.my_location),
                 label: Text(loading ? 'Memperbarui…' : 'Perbarui Lokasi'),
               ),
+              if (detectedLocationLabel != null) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.my_location,
+                      size: 16,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        detectedLocationLabel!,
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 12),
               TextField(
                 controller: locationController,

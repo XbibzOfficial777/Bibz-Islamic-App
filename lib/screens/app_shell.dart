@@ -2,6 +2,9 @@ part of '../main.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Batasi cache gambar agar RAM tidak membengkak di HP kelas menengah.
+  PaintingBinding.instance.imageCache.maximumSize = 50;
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 20 * 1024 * 1024;
 
   final previousDebugPrint = debugPrint;
   var presentingFlutterError = false;
@@ -263,36 +266,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (update == null || !mounted || _updateDialogOpen) return;
     _updateDialogOpen = true;
     try {
-      await showDialog<void>(
+      await showModalBottomSheet<void>(
         context: context,
-        builder: (context) => AlertDialog(
-          icon: const Icon(Icons.system_update_outlined),
-          title: Text('Update QuranX ${update.version} tersedia'),
-          content: Text(
-            update.notes.isEmpty
-                ? 'Versi baru sudah rilis. Unduh dari halaman release '
-                      'GitHub untuk memperbarui aplikasi.'
-                : update.notes.length > 500
-                ? '${update.notes.substring(0, 500)}…'
-                : update.notes,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Nanti'),
-            ),
-            FilledButton.icon(
-              onPressed: () async {
-                Navigator.pop(context);
-                await launchUrl(
-                  Uri.parse(update.releaseUrl),
-                  mode: LaunchMode.externalApplication,
-                );
-              },
-              icon: const Icon(Icons.download_outlined),
-              label: const Text('Unduh update'),
-            ),
-          ],
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (context) => _UpdateSheet(
+          update: update,
+          preferences: widget.repository.store.preferences,
         ),
       );
     } finally {
@@ -822,11 +802,39 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 /// Banner atas beranda: sapaan di area teks sendiri, animasi Lottie
 /// masjid dari file user sebagai ilustrasi di bawahnya, lalu pintasan
 /// jadwal sholat. Tidak ada teks yang ditumpuk di atas animasi.
-class _MosqueBanner extends StatelessWidget {
+class _MosqueBanner extends StatefulWidget {
   const _MosqueBanner({required this.onOpenPrayer, this.savedCityName});
 
   final VoidCallback onOpenPrayer;
   final String? savedCityName;
+
+  @override
+  State<_MosqueBanner> createState() => _MosqueBannerState();
+}
+
+class _MosqueBannerState extends State<_MosqueBanner>
+    with WidgetsBindingObserver {
+  bool _animate = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final animate = state == AppLifecycleState.resumed;
+    if (animate != _animate && mounted) {
+      setState(() => _animate = animate);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -864,13 +872,15 @@ class _MosqueBanner extends StatelessWidget {
           // animasi tidak menggambar ulang seluruh layar.
           RepaintBoundary(
             child: SizedBox(
-              height: 132,
+              height: 112,
               child: Lottie.asset(
                 'assets/lottie/mosque_animation.json',
                 fit: BoxFit.contain,
                 alignment: Alignment.bottomCenter,
                 repeat: true,
-                frameRate: const FrameRate(30),
+                animate: _animate,
+                frameRate: const FrameRate(24),
+                renderCache: RenderCache.drawingCommands,
                 errorBuilder: (context, error, stack) =>
                     const SizedBox.shrink(),
               ),
@@ -879,17 +889,250 @@ class _MosqueBanner extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
             child: FilledButton.tonalIcon(
-              onPressed: onOpenPrayer,
+              onPressed: widget.onOpenPrayer,
               icon: const Icon(Icons.mosque_outlined),
               label: Text(
-                savedCityName == null
+                widget.savedCityName == null
                     ? 'Atur jadwal sholat'
-                    : 'Jadwal • $savedCityName',
+                    : 'Jadwal • ${widget.savedCityName}',
                 overflow: TextOverflow.ellipsis,
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Lembar update: changelog Markdown rapi, unduhan APK sesuai ABI
+/// perangkat dengan persentase nyata, resume bila terjeda, dan state
+/// siap-pasang tanpa unduh ulang.
+class _UpdateSheet extends StatefulWidget {
+  const _UpdateSheet({required this.update, required this.preferences});
+  final AppUpdate update;
+  final SharedPreferences preferences;
+
+  @override
+  State<_UpdateSheet> createState() => _UpdateSheetState();
+}
+
+class _UpdateSheetState extends State<_UpdateSheet> {
+  late final UpdateDownloader _downloader;
+  UpdateAsset? _asset;
+  String _abiLabel = '';
+  UpdateDownloadState? _state;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _downloader = UpdateDownloader(preferences: widget.preferences);
+    _prepare();
+  }
+
+  @override
+  void dispose() {
+    _downloader.dispose();
+    super.dispose();
+  }
+
+  Future<void> _prepare() async {
+    var abis = const <String>[];
+    try {
+      final info = await DeviceInfoPlugin().androidInfo;
+      abis = info.supportedAbis;
+    } catch (_) {
+      abis = const [];
+    }
+    final asset = selectUpdateAsset(widget.update.assets, abis);
+    if (!mounted) return;
+    setState(() {
+      _asset = asset;
+      _abiLabel = abis.isEmpty ? 'universal' : abis.first;
+    });
+    if (asset != null) {
+      final state = await _downloader.currentState(widget.update, asset);
+      if (mounted) setState(() => _state = state);
+    }
+  }
+
+  Future<void> _downloadOrInstall() async {
+    final asset = _asset;
+    if (asset == null || _busy) return;
+    final state = _state;
+    if (state?.phase == UpdatePhase.readyToInstall && state?.filePath != null) {
+      await _install(state!.filePath!);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final result = await _downloader.download(
+        widget.update,
+        asset,
+        onProgress: (value) {
+          if (mounted) setState(() => _state = value);
+        },
+      );
+      if (!mounted) return;
+      setState(() => _state = result);
+      if (result.phase == UpdatePhase.readyToInstall &&
+          result.filePath != null) {
+        await _install(result.filePath!);
+      }
+    } catch (error, stack) {
+      DiagnosticLog.record(error, stack, context: 'update.download');
+      if (mounted) {
+        setState(
+          () => _state = UpdateDownloadState(
+            phase: UpdatePhase.failed,
+            downloaded: _state?.downloaded ?? 0,
+            total: asset.size,
+            error: 'Unduhan gagal. Ketuk Lanjutkan untuk meneruskan.',
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _install(String path) async {
+    try {
+      final started = await _downloader.install(path);
+      if (!started && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Izinkan QuranX memasang aplikasi, lalu ketuk Pasang lagi.',
+            ),
+          ),
+        );
+      }
+    } catch (error, stack) {
+      DiagnosticLog.record(error, stack, context: 'update.install');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Installer tidak dapat dibuka.')),
+        );
+      }
+    }
+  }
+
+  String get _buttonLabel {
+    final state = _state;
+    if (state == null) return 'Update';
+    return switch (state.phase) {
+      UpdatePhase.readyToInstall => 'Pasang update',
+      UpdatePhase.downloading => 'Mengunduh ${state.percent}%',
+      UpdatePhase.failed =>
+        state.downloaded > 0 ? 'Lanjutkan unduhan' : 'Coba lagi',
+      UpdatePhase.available =>
+        state.downloaded > 0
+            ? 'Lanjutkan unduhan (${state.percent}%)'
+            : 'Update',
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final state = _state;
+    final notes = widget.update.notes.isEmpty
+        ? 'Tidak ada catatan rilis.'
+        : widget.update.notes;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Update QuranX ${widget.update.version}',
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              _asset == null
+                  ? 'Paket untuk perangkat ini belum tersedia.'
+                  : '${_asset!.name} • $_abiLabel • '
+                        '${(_asset!.size / 1048576).toStringAsFixed(1)} MB',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 12),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 320),
+              child: Markdown(
+                data: notes,
+                shrinkWrap: true,
+                selectable: true,
+                onTapLink: (text, href, title) {
+                  if (href != null) {
+                    launchUrl(
+                      Uri.parse(href),
+                      mode: LaunchMode.externalApplication,
+                    );
+                  }
+                },
+              ),
+            ),
+            if (state != null &&
+                (state.phase == UpdatePhase.downloading ||
+                    state.downloaded > 0)) ...[
+              const SizedBox(height: 16),
+              LinearProgressIndicator(value: state.progress),
+              const SizedBox(height: 6),
+              Text(
+                state.phase == UpdatePhase.readyToInstall
+                    ? 'Unduhan selesai. Siap dipasang.'
+                    : '${state.percent}% • '
+                          '${(state.downloaded / 1048576).toStringAsFixed(1)}'
+                          ' / ${(state.total / 1048576).toStringAsFixed(1)} MB',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+            if (state?.error != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                state!.error!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _busy ? null : () => Navigator.pop(context),
+                    child: const Text('Nanti'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 2,
+                  child: FilledButton.icon(
+                    onPressed: _busy || _asset == null
+                        ? null
+                        : _downloadOrInstall,
+                    icon: Icon(
+                      state?.phase == UpdatePhase.readyToInstall
+                          ? Icons.install_mobile_outlined
+                          : Icons.download_outlined,
+                    ),
+                    label: Text(_buttonLabel),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

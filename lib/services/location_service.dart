@@ -153,8 +153,89 @@ Future<void> savePrayerCity(
   await preferences.setString(prayerCityRegionKey, regionName);
 }
 
+/// Hasil deteksi lokasi dari koordinat GPS, ditampilkan ke user
+/// supaya bisa diverifikasi (koordinat, kabupaten, provinsi).
+class DetectedLocation {
+  const DetectedLocation({
+    required this.latitude,
+    required this.longitude,
+    required this.county,
+    required this.province,
+  });
+  final double latitude;
+  final double longitude;
+  final String county;
+  final String province;
+
+  String get label =>
+      '${latitude.toStringAsFixed(4)}, ${longitude.toStringAsFixed(4)}'
+      ' • $county, $province';
+}
+
+/// Parse respons reverse-geocode Nominatim (OpenStreetMap) zoom 10:
+/// address.county = kabupaten/kota dari batas administratif koordinat,
+/// address.state = provinsi. Ini penentuan dari KOORDINAT, bukan nama
+/// kecamatan. Contoh terverifikasi: -8.16, 111.79 ->
+/// county "Tulungagung", state "Jawa Timur".
+DetectedLocation? parseNominatimPlace(
+  Map<String, dynamic> body, {
+  required double latitude,
+  required double longitude,
+}) {
+  final address = body['address'];
+  if (address is! Map) return null;
+  final county =
+      (address['county'] as String?) ??
+      (address['city'] as String?) ??
+      (address['municipality'] as String?) ??
+      '';
+  final province = (address['state'] as String?) ?? '';
+  if (county.trim().isEmpty || province.trim().isEmpty) return null;
+  return DetectedLocation(
+    latitude: latitude,
+    longitude: longitude,
+    county: county.trim(),
+    province: province.trim(),
+  );
+}
+
 class GpsPrayerResolver {
+  GpsPrayerResolver({http.Client? client}) : _client = client ?? http.Client();
   final Geocoding geocoder = Geocoding();
+  final http.Client _client;
+
+  /// Deteksi koordinat terakhir untuk ditampilkan di UI lokasi.
+  DetectedLocation? lastDetection;
+
+  Future<DetectedLocation?> _reverseGeocodeCoordinates(
+    double latitude,
+    double longitude,
+  ) async {
+    try {
+      final uri = Uri.parse(
+        'https://nominatim.openstreetmap.org/reverse'
+        '?lat=$latitude&lon=$longitude&format=jsonv2&zoom=10'
+        '&addressdetails=1&accept-language=id',
+      );
+      final response = await _client
+          .get(
+            uri,
+            headers: const {
+              'user-agent':
+                  'QuranX/1.8.2 (github.com/XbibzOfficial777/Bibz-Islamic-App)',
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+      if (response.statusCode != 200) return null;
+      return parseNominatimPlace(
+        Map<String, dynamic>.from(jsonDecode(response.body) as Map),
+        latitude: latitude,
+        longitude: longitude,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<PrayerCity> resolveCity(PrayerApiClient api) async {
     var permission = await Geolocator.checkPermission();
@@ -177,6 +258,30 @@ class GpsPrayerResolver {
         timeLimit: Duration(seconds: 20),
       ),
     );
+    // Penentuan utama dari KOORDINAT: reverse-geocode batas
+    // administratif (kabupaten + provinsi). Nama kecamatan tidak
+    // pernah dipakai sebagai penentu.
+    final detected = await _reverseGeocodeCoordinates(
+      position.latitude,
+      position.longitude,
+    );
+    if (detected != null) {
+      lastDetection = detected;
+      final city = await resolvePrayerCityFromPlacemark(
+        subAdministrativeArea: detected.county,
+        administrativeArea: detected.province,
+        searchCities: api.searchCities,
+        regionOf: (candidate) async {
+          final id = int.tryParse(candidate.id);
+          if (id == null) return '';
+          final schedule = await api.fetchSchedule(id, DateTime.now());
+          return schedule.regionName;
+        },
+      );
+      if (city != null) return city;
+    }
+
+    // Fallback: geocoder perangkat, tetap kabupaten dulu + provinsi.
     final placemarks = await geocoder.placemarkFromCoordinates(
       position.latitude,
       position.longitude,
@@ -185,6 +290,12 @@ class GpsPrayerResolver {
     if (placemark == null) {
       throw StateError('Nama wilayah tidak dapat ditentukan dari GPS.');
     }
+    lastDetection = DetectedLocation(
+      latitude: position.latitude,
+      longitude: position.longitude,
+      county: placemark.subAdministrativeArea ?? placemark.locality ?? '-',
+      province: placemark.administrativeArea ?? '-',
+    );
     final city = await resolvePrayerCityFromPlacemark(
       locality: placemark.locality,
       subAdministrativeArea: placemark.subAdministrativeArea,

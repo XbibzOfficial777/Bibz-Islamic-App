@@ -2,7 +2,11 @@
 // demi package material_ui/cupertino_ui; migrasi itu pekerjaan
 // terpisah, app tetap di Material bawaan untuk rilis ini.
 // ignore_for_file: deprecated_member_use
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart' as http_testing;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -232,6 +236,147 @@ void main() {
         .getTopLeft(find.byType(DropdownButtonFormField<AppThemePreference>))
         .dy;
     expect(labelY, lessThan(fieldY));
+  });
+
+  test('koordinat Tulungagung terbaca kabupaten + provinsi yang benar', () {
+    // Respons Nominatim nyata untuk -8.16, 111.79 (Kec. Bandung,
+    // Kab. Tulungagung) yang diverifikasi 2026-12-24.
+    final place = parseNominatimPlace(
+      {
+        'address': {
+          'county': 'Tulungagung',
+          'state': 'Jawa Timur',
+          'country': 'Indonesia',
+        },
+      },
+      latitude: -8.16,
+      longitude: 111.79,
+    );
+    expect(place?.county, 'Tulungagung');
+    expect(place?.province, 'Jawa Timur');
+    expect(place?.label, contains('Tulungagung, Jawa Timur'));
+  });
+
+  test('updater memilih APK sesuai ABI perangkat', () {
+    const assets = [
+      UpdateAsset(name: 'quranx-armv7-release.apk', url: 'a', size: 1),
+      UpdateAsset(name: 'quranx-arm64-release.apk', url: 'b', size: 1),
+      UpdateAsset(name: 'quranx-universal-release.apk', url: 'c', size: 1),
+    ];
+    expect(
+      selectUpdateAsset(assets, ['arm64-v8a', 'armeabi-v7a'])?.name,
+      'quranx-arm64-release.apk',
+    );
+    expect(
+      selectUpdateAsset(assets, ['armeabi-v7a'])?.name,
+      'quranx-armv7-release.apk',
+    );
+    expect(
+      selectUpdateAsset(assets, ['riscv64'])?.name,
+      'quranx-universal-release.apk',
+    );
+  });
+
+  test('logika resume, persentase, dan siap-pasang updater', () {
+    expect(decideResume(206, 500), ResumeDecision.append);
+    expect(decideResume(200, 500), ResumeDecision.restart);
+    expect(decideResume(206, 0), ResumeDecision.restart);
+    expect(downloadProgress(50, 200), 0.25);
+    expect(
+      isReadyToInstall(
+        fileBytes: 200,
+        expectedBytes: 200,
+        expectedSha256: 'abc',
+        actualSha256: 'ABC',
+      ),
+      isTrue,
+    );
+    // Package rusak: checksum beda -> tidak siap pasang, unduh dari 0.
+    expect(
+      isReadyToInstall(
+        fileBytes: 200,
+        expectedBytes: 200,
+        expectedSha256: 'abc',
+        actualSha256: 'def',
+      ),
+      isFalse,
+    );
+    expect(parseSha256Sums('${'a' * 64}  quranx-arm64-release.apk'), {
+      'quranx-arm64-release.apk': 'a' * 64,
+    });
+  });
+
+  test('unduhan selesai tidak diunduh ulang, parsial dilanjutkan', () async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final dir = await Directory.systemTemp.createTemp('quranx-update-');
+    addTearDown(() => dir.delete(recursive: true));
+    final payload = List<int>.generate(1000, (i) => i % 251);
+    const asset = UpdateAsset(
+      name: 'quranx-arm64-release.apk',
+      url: 'https://example.test/quranx-arm64-release.apk',
+      size: 1000,
+    );
+    const update = AppUpdate(
+      version: '9.9.9',
+      releaseUrl: 'https://example.test',
+      notes: '## Changelog',
+      assets: [asset],
+    );
+    var requests = 0;
+    String? rangeHeader;
+    final client = http_testing.MockClient.streaming((request, body) async {
+      requests++;
+      rangeHeader = request.headers['range'];
+      if (rangeHeader == 'bytes=400-') {
+        return http.StreamedResponse(
+          Stream.value(payload.sublist(400)),
+          206,
+          contentLength: 600,
+        );
+      }
+      return http.StreamedResponse(
+        Stream.value(payload),
+        200,
+        contentLength: payload.length,
+      );
+    });
+    final downloader = UpdateDownloader(
+      preferences: preferences,
+      client: client,
+      directoryProvider: () async => dir,
+    );
+
+    // Parsial 400 byte dari unduhan terjeda sebelumnya.
+    final updatesDir = Directory('${dir.path}/updates');
+    await updatesDir.create(recursive: true);
+    await File('${updatesDir.path}/${asset.name}.part')
+        .writeAsBytes(payload.sublist(0, 400));
+    await preferences.setString(
+      'update_download_state_v1',
+      '{"version":"9.9.9","asset":"${asset.name}",'
+          '"downloaded":400,"total":1000,"complete":false}',
+    );
+    final paused = await downloader.currentState(update, asset);
+    expect(paused.downloaded, 400);
+    expect(paused.percent, 40);
+
+    final percents = <int>[];
+    final ready = await downloader.download(
+      update,
+      asset,
+      onProgress: (state) => percents.add(state.percent),
+    );
+    expect(rangeHeader, 'bytes=400-');
+    expect(ready.phase, UpdatePhase.readyToInstall);
+    expect(ready.percent, 100);
+    expect(percents.last, 100);
+
+    // Sudah selesai: download() lagi tidak menyentuh jaringan.
+    final requestsBefore = requests;
+    final again = await downloader.download(update, asset, onProgress: (_) {});
+    expect(again.phase, UpdatePhase.readyToInstall);
+    expect(requests, requestsBefore);
   });
 
   test('native adhan uses an explicit Android resource URI', () {

@@ -15,6 +15,7 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val CHANNEL = "quranx/diagnostics"
         private const val ADHAN_CHANNEL = "quranx/adhan_audio"
+        private const val UPDATER_CHANNEL = "quranx/updater"
         private const val ADHAN_PREFS = "quranx_adhan_audio"
         private const val DIRECTORY_NAME = "QuranX/Logs"
         private val MEDIA_RELATIVE_PATH = "${Environment.DIRECTORY_DOWNLOADS}/$DIRECTORY_NAME/"
@@ -57,6 +58,21 @@ class MainActivity : FlutterActivity() {
                     result.error("DIAGNOSTIC_STORAGE", error.message, null)
                             }
         }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, UPDATER_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "installApk" -> {
+                            val path = call.argument<String>("path")
+                                ?: throw IllegalArgumentException("path required")
+                            result.success(installApk(path))
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (error: Exception) {
+                    result.error("UPDATER", error.message, null)
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, ADHAN_CHANNEL)
             .setMethodCallHandler { call, result ->
                 try {
@@ -312,5 +328,34 @@ class MainActivity : FlutterActivity() {
             "${MediaStore.Downloads.RELATIVE_PATH} = ?",
             arrayOf(MEDIA_RELATIVE_PATH),
         )
+    }
+
+    /** Buka installer Android untuk APK update yang sudah terunduh.
+     *  false bila izin install belum diberikan (pengaturan dibuka). */
+    private fun installApk(path: String): Boolean {
+        val file = File(path)
+        require(file.exists()) { "APK update tidak ditemukan" }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !packageManager.canRequestPackageInstalls()
+        ) {
+            val settings = android.content.Intent(
+                android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                android.net.Uri.parse("package:$packageName"),
+            )
+            startActivity(settings)
+            return false
+        }
+        val uri = androidx.core.content.FileProvider.getUriForFile(
+            this,
+            "$packageName.fileprovider",
+            file,
+        )
+        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        startActivity(intent)
+        return true
     }
 }
