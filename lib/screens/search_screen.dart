@@ -110,7 +110,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Search Quran')),
+    appBar: AppBar(title: const Text('Cari Quran')),
     body: Padding(
       padding: const EdgeInsets.all(16),
       child: Column(

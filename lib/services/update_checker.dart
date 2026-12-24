@@ -1,6 +1,6 @@
 part of '../main.dart';
 
-const appVersion = '1.8.4';
+const appVersion = '1.8.5';
 const _updateRepo = 'XbibzOfficial777/QuranX';
 
 class UpdateAsset {

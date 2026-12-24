@@ -752,7 +752,7 @@ void main() {
     expect(compareVersions('v1.8.2-animation', '1.8.0'), greaterThan(0));
     expect(compareVersions('v1.8.2-animation', '1.8.2'), greaterThan(0));
     expect(compareVersions('v1.8.3', '1.8.2-animation'), greaterThan(0));
-    expect(compareVersions('v1.8.4', appVersion), 0);
+    expect(compareVersions('v1.8.4', appVersion), lessThan(0));
     expect(compareVersions('v1.8.3', appVersion), lessThan(0));
     expect(compareVersions('v1.8.3', '1.8.2-animation'), greaterThan(0));
     expect(
