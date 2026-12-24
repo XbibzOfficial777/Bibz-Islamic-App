@@ -51,6 +51,12 @@ android {
         }
     }
 
+    lint {
+        // AGP 9.3.1 lintVital crashes on webview_flutter_android sources
+        // (NoSuchMethodError in lint's JavaDoc parser). Analyze+tests gate CI.
+        checkReleaseBuilds = false
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
