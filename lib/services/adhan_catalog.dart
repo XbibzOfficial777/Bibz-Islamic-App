@@ -36,6 +36,22 @@ const adhanVoices = <AdhanVoice>[
   // https://aladhan.com/download-adhans; tiap URL diverifikasi
   // HTTP 200 + audio/mpeg pada 2026-12-24.
   AdhanVoice(
+    id: 'makkah_ali_mala',
+    name: 'Makkah — Ali ibn Ahmad Mala',
+    origin: 'Masjidil Haram • 128 kbps • 3,2 MB',
+    url:
+        'https://raw.githubusercontent.com/Kiwifu/adhan-mp3/main/'
+        'Ali_Ibn_Ahmad_Mala_HQ.mp3',
+  ),
+  AdhanVoice(
+    id: 'madinah_hq',
+    name: 'Madinah HQ',
+    origin: 'Masjid Nabawi • 192 kbps • 5,0 MB',
+    url:
+        'https://raw.githubusercontent.com/achaudhry/adhan/master/'
+        'Adhan-Madinah.mp3',
+  ),
+  AdhanVoice(
     id: 'ahmad_al_nafees',
     name: 'Ahmad al-Nafees',
     origin: 'AlAdhan CDN • 3,4 MB',

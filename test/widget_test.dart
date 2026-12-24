@@ -270,9 +270,12 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: DiagnosticsScreen()));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.textContaining('visible diagnostics warning'), findsOneWidget);
-    expect(find.text('Copy Full Error Log'), findsOneWidget);
-    expect(find.text('Report Issue'), findsOneWidget);
+    // Detail teknis dilipat secara default (tidak memenuhi layar).
+    expect(find.text('Detail teknis'), findsOneWidget);
+    expect(find.text('Kirim laporan via email'), findsOneWidget);
+    await tester.tap(find.text('Detail teknis'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('visible diagnostics warning'), findsWidgets);
   });
 
   testWidgets('error details exposes copy and report actions', (
@@ -288,8 +291,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(ErrorDetailsView), findsOneWidget);
+    expect(find.text('full stack trace'), findsNothing);
     await tester.drag(find.byType(ListView), const Offset(0, -500));
     await tester.pumpAndSettle();
+    expect(find.text('Kirim laporan via email'), findsOneWidget);
     expect(find.text('Copy Full Error Log'), findsOneWidget);
     expect(find.text('Report Issue'), findsOneWidget);
   });
