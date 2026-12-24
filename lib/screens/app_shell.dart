@@ -922,8 +922,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         child: ListTile(
           leading: const Icon(Icons.storage_outlined),
           title: const Text('Penyimpanan'),
-          subtitle: Text(
-            '${widget.repository.store.bookmarks().length} bookmark tersimpan lokal.',
+          subtitle: const Text('Cache dan media terunduh'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => StorageScreen(
+                repository: widget.repository,
+                downloads: widget.downloads,
+              ),
+            ),
           ),
         ),
       ),
