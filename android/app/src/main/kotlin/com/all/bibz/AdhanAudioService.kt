@@ -45,8 +45,6 @@ class AdhanAudioService : Service() {
         stopPlayer()
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(LAST_ERROR).apply()
         try {
-            val afd = resources.openRawResourceFd(R.raw.quranx_adhan)
-                ?: throw IllegalStateException("Resource quranx_adhan tidak tersedia")
             val mediaPlayer = MediaPlayer()
             mediaPlayer.setAudioAttributes(
                 AudioAttributes.Builder()
@@ -54,12 +52,24 @@ class AdhanAudioService : Service() {
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build(),
             )
-            afd.use { descriptor ->
-                mediaPlayer.setDataSource(
-                    descriptor.fileDescriptor,
-                    descriptor.startOffset,
-                    descriptor.length,
-                )
+            // Nada pilihan user (file hasil unduhan) didahulukan; bila
+            // file hilang/rusak, kembali ke nada bawaan lokal.
+            val soundFile = getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getString("sound_file", null)
+                ?.let { java.io.File(it) }
+                ?.takeIf { it.exists() && it.length() > 0 }
+            if (soundFile != null) {
+                mediaPlayer.setDataSource(soundFile.absolutePath)
+            } else {
+                val afd = resources.openRawResourceFd(R.raw.quranx_adhan)
+                    ?: throw IllegalStateException("Resource quranx_adhan tidak tersedia")
+                afd.use { descriptor ->
+                    mediaPlayer.setDataSource(
+                        descriptor.fileDescriptor,
+                        descriptor.startOffset,
+                        descriptor.length,
+                    )
+                }
             }
             mediaPlayer.setOnPreparedListener {
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(LAST_ERROR).apply()

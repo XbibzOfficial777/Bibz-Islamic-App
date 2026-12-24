@@ -75,6 +75,20 @@ class MainActivity : FlutterActivity() {
                             AdhanAlarmScheduler.cancel(this)
                             result.success(null)
                         }
+                        "setAdhanSoundFile" -> {
+                            val path = call.argument<String>("path")
+                            getSharedPreferences(ADHAN_PREFS, MODE_PRIVATE)
+                                .edit()
+                                .apply {
+                                    if (path.isNullOrBlank()) {
+                                        remove("sound_file")
+                                    } else {
+                                        putString("sound_file", path)
+                                    }
+                                }
+                                .apply()
+                            result.success(null)
+                        }
                         "getLastAdhanAudioError" -> result.success(
                             getSharedPreferences(ADHAN_PREFS, MODE_PRIVATE)
                                 .getString("last_error", null),

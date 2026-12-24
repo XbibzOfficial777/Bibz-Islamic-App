@@ -16,7 +16,7 @@ if (keystorePropertiesFile.exists()) {
 android {
 
     namespace = "com.all.bibz"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = maxOf(flutter.compileSdkVersion, 37) // flutter_local_notifications 23.x
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -52,6 +52,12 @@ android {
 
     buildTypes {
         release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             signingConfig = if (keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")
             } else {

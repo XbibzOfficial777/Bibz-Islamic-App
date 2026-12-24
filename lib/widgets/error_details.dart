@@ -86,16 +86,44 @@ class ErrorDetailsView extends StatelessWidget {
     ),
     const SizedBox(height: 8),
     const Text(
-      'Data valid sebelumnya tetap dipertahankan. Salin log lengkap atau laporkan masalah dengan detail teknis yang sudah diisi.',
+      'Data valid sebelumnya tetap dipertahankan. Laporan otomatis '
+      'tersimpan di log; kamu juga bisa mengirimnya ke pengembang.',
       textAlign: TextAlign.center,
     ),
-    const SizedBox(height: 16),
-    SelectableText(
-      detail,
-      style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+    const SizedBox(height: 8),
+    ExpansionTile(
+      title: const Text('Detail teknis'),
+      subtitle: const Text('Untuk pengembang — tidak perlu dibaca'),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: SelectableText(
+            detail,
+            style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+          ),
+        ),
+      ],
     ),
     const SizedBox(height: 16),
     FilledButton.icon(
+      onPressed: () async {
+        final launched = await ErrorReporter.sendViaEmailApp(detail: detail);
+        if (!launched && context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Aplikasi email tidak dapat dibuka. Salin log lalu '
+                'kirim manual ke xbibzreal@xbibzofficial.my.id.',
+              ),
+            ),
+          );
+        }
+      },
+      icon: const Icon(Icons.mail_outline),
+      label: const Text('Kirim laporan via email'),
+    ),
+    const SizedBox(height: 8),
+    OutlinedButton.icon(
       onPressed: () async {
         await Clipboard.setData(ClipboardData(text: detail));
         if (onLogConsumed != null) await onLogConsumed!();

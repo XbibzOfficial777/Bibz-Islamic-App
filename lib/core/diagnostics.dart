@@ -282,6 +282,9 @@ class DiagnosticLog {
       _fileNames.remove(removed);
     }
     revision.value++;
+    if (level == DiagnosticLevel.error) {
+      ErrorReporter.enqueue(context: context, message: message, detail: detail);
+    }
     unawaited(_saveEntries());
     final pendingWrite = _writeFile(fileName, detail);
     _pendingWrites[fileName] = pendingWrite;

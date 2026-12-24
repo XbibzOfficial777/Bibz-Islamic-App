@@ -101,7 +101,8 @@ class _SearchScreenState extends State<SearchScreen> {
     } catch (value, stack) {
       if (!mounted || requestGeneration != _queryGeneration) return;
       setState(() {
-        error = DiagnosticLog.record(value, stack, context: 'search.$mode');
+        DiagnosticLog.record(value, stack, context: 'search.$mode');
+        error = friendlyErrorMessage(value);
         loading = false;
       });
     }

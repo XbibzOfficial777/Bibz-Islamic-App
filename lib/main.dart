@@ -19,10 +19,14 @@ import 'package:geolocator/geolocator.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:url_launcher/url_launcher.dart';
+import 'package:dynamic_color/dynamic_color.dart';
+import 'package:lottie/lottie.dart';
 
 part 'core/quran_data.dart';
 part 'core/appearance.dart';
 part 'core/diagnostics.dart';
+part 'core/error_reporter.dart';
+part 'services/adhan_catalog.dart';
 part 'services/audio_service.dart';
 part 'services/prayer_service.dart';
 part 'services/download_service.dart';

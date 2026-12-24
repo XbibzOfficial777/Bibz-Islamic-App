@@ -305,4 +305,43 @@ void main() {
     expect(find.text('Quran'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  test('friendly error messages never expose stack traces', () {
+    final gps = friendlyErrorMessage(GpsServiceDisabledException());
+    expect(gps, contains('nonaktif'));
+    expect(gps, isNot(contains('Exception')));
+    expect(gps, isNot(contains('location_service.dart')));
+    expect(friendlyErrorMessage(StateError('pesan aman')), 'pesan aman');
+    expect(
+      friendlyErrorMessage(Exception('internal')),
+      isNot(contains('internal')),
+    );
+  });
+
+  test('adhan catalog has bundled offline voice and selectable downloads',
+      () {
+    expect(adhanVoices.first.isBundled, isTrue);
+    expect(adhanVoiceById('tidak-ada').id, adhanVoices.first.id);
+    final downloadable = adhanVoices.where((v) => !v.isBundled).toList();
+    expect(downloadable.length, greaterThanOrEqualTo(5));
+    for (final voice in downloadable) {
+      expect(voice.url, startsWith('https://'));
+    }
+    final ids = adhanVoices.map((v) => v.id).toSet();
+    expect(ids.length, adhanVoices.length);
+  });
+
+  test('error reporter queues reports for the developer email', () async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    ErrorReporter.initialize(preferences);
+    ErrorReporter.enqueue(
+      context: 'test.context',
+      message: 'boom',
+      detail: 'stack detail',
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(ErrorReporter.pendingCount, greaterThanOrEqualTo(1));
+    expect(errorReportEmail, 'xbibzreal@xbibzofficial.my.id');
+  });
 }

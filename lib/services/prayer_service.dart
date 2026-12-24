@@ -157,6 +157,18 @@ class PrayerReminderService {
     return _initializing ??= _initialize();
   }
 
+  bool get remindersEnabled =>
+      preferences.getBool('prayer_reminders_enabled') ?? false;
+
+  /// Daftarkan file nada adzan terpilih ke pemutar native.
+  /// null = kembali ke nada bawaan lokal (raw resource).
+  Future<void> setAdhanSoundFile(String? path) async {
+    await initialize();
+    await _adhanAudioChannel.invokeMethod<void>('setAdhanSoundFile', {
+      'path': path,
+    });
+  }
+
   Future<void> _initialize() async {
     tz.initializeTimeZones();
     await _syncDeviceTimezone();
@@ -289,15 +301,29 @@ class PrayerReminderService {
               : _androidDetails),
     );
     try {
-      await plugin.zonedSchedule(
-        id: id,
-        title: title,
-        body: body,
-        scheduledDate: scheduledDate,
-        notificationDetails: notificationDetails,
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        payload: payload,
-      );
+      try {
+        await plugin.zonedSchedule(
+          id: id,
+          title: title,
+          body: body,
+          scheduledDate: scheduledDate,
+          notificationDetails: notificationDetails,
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          payload: payload,
+        );
+      } on PlatformException {
+        // Izin exact alarm belum diberikan: tetap terjadwal (inexact)
+        // daripada pengingat hilang sama sekali.
+        await plugin.zonedSchedule(
+          id: id,
+          title: title,
+          body: body,
+          scheduledDate: scheduledDate,
+          notificationDetails: notificationDetails,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          payload: payload,
+        );
+      }
       _customAdhanSoundUsable ??= true;
     } catch (value, stack) {
       if (_customAdhanSoundUsable == false) rethrow;
@@ -478,11 +504,14 @@ class PrayerReminderService {
       await preferences.setString('prayer_city_id', '$cityId');
       await preferences.setString('prayer_city_name', first.cityName);
     }
+    await preferences.setBool('prayer_reminders_enabled', true);
   }
 
   Future<void> cancel() async {
     await initialize();
     await plugin.cancelAll();
+    await _adhanAudioChannel.invokeMethod<void>('cancelAdhanAlarms');
+    await preferences.setBool('prayer_reminders_enabled', false);
   }
 
   static String _displayName(String name) {

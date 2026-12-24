@@ -47,6 +47,10 @@ class AppearanceSettingsCard extends StatelessWidget {
             initialValue: appearance.colorPreset,
             decoration: const InputDecoration(labelText: 'Warna aksen'),
             items: const [
+              DropdownMenuItem(
+                value: 'dynamic',
+                child: Text('Material You (wallpaper)'),
+              ),
               DropdownMenuItem(value: 'emerald', child: Text('Emerald')),
               DropdownMenuItem(value: 'navy', child: Text('Navy')),
               DropdownMenuItem(value: 'amber', child: Text('Amber')),
