@@ -9,3 +9,6 @@
 # just_audio / ExoPlayer service.
 -keep class androidx.media3.** { *; }
 -dontwarn androidx.media3.**
+
+# Flutter deferred components reference Play Core optionally (not bundled).
+-dontwarn com.google.android.play.core.**
