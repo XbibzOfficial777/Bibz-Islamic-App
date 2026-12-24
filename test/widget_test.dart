@@ -882,8 +882,9 @@ void storageTests() {
         // Judul terbaca horizontal: lebarnya jauh lebih besar dari
         // satu huruf dan tingginya tidak menjulang vertikal.
         final titleSize = tester.getSize(find.text('Data Quran'));
-        expect(titleSize.width, greaterThan(60));
-        expect(titleSize.height, lessThan(80 * scale));
+        expect(titleSize.width, greaterThan(80));
+        // Bug lama: lebar ~1 huruf, tinggi menjulang vertikal.
+        expect(titleSize.height, lessThan(titleSize.width * 3));
         final subtitleSize = tester.getSize(find.text('Belum diunduh'));
         expect(subtitleSize.width, greaterThan(60));
         // Tombol tidak merebut seluruh lebar baris.
