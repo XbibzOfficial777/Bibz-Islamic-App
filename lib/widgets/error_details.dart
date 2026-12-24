@@ -91,18 +91,20 @@ class ErrorDetailsView extends StatelessWidget {
       textAlign: TextAlign.center,
     ),
     const SizedBox(height: 8),
-    ExpansionTile(
-      title: const Text('Detail teknis'),
-      subtitle: const Text('Untuk pengembang — tidak perlu dibaca'),
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: SelectableText(
-            detail,
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+    Card(
+      child: ExpansionTile(
+        title: const Text('Detail teknis'),
+        subtitle: const Text('Untuk pengembang — tidak perlu dibaca'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: SelectableText(
+              detail,
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     ),
     const SizedBox(height: 16),
     FilledButton.icon(

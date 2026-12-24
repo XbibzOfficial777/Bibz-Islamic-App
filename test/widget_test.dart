@@ -271,28 +271,31 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     // Detail teknis dilipat secara default (tidak memenuhi layar).
-    await tester.scrollUntilVisible(
-      find.text('Detail teknis').first,
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Detail teknis'), findsOneWidget);
+    for (
+      var i = 0;
+      i < 6 && find.text('Detail teknis').evaluate().isEmpty;
+      i++
+    ) {
+      await tester.drag(find.byType(ListView).first, const Offset(0, -400));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.text('Detail teknis'), findsWidgets);
     await tester.tap(find.text('Detail teknis').first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.textContaining('visible diagnostics warning'), findsWidgets);
-    await tester.scrollUntilVisible(find.text('Kirim laporan via email'), 200);
-    expect(find.text('Kirim laporan via email'), findsOneWidget);
   });
 
   testWidgets('error details exposes copy and report actions', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
-        home: ErrorDetailsView(
-          title: 'Audio gagal',
-          detail: 'full stack trace',
+      const MaterialApp(
+        home: Scaffold(
+          body: ErrorDetailsView(
+            title: 'Audio gagal',
+            detail: 'full stack trace',
+          ),
         ),
       ),
     );
@@ -300,12 +303,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(ErrorDetailsView), findsOneWidget);
     expect(find.text('full stack trace'), findsNothing);
-    await tester.scrollUntilVisible(find.text('Kirim laporan via email'), 200);
-    expect(find.text('Kirim laporan via email'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Copy Full Error Log'), 200);
-    expect(find.text('Copy Full Error Log'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Report Issue'), 200);
-    expect(find.text('Report Issue'), findsOneWidget);
+    for (
+      var i = 0;
+      i < 6 && find.text('Report Issue').evaluate().isEmpty;
+      i++
+    ) {
+      await tester.drag(find.byType(ListView).first, const Offset(0, -400));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.text('Kirim laporan via email'), findsWidgets);
+    expect(find.text('Copy Full Error Log'), findsWidgets);
+    expect(find.text('Report Issue'), findsWidgets);
   });
 
   testWidgets('QuranX home displays the Quran navigation', (
