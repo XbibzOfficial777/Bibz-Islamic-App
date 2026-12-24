@@ -480,7 +480,8 @@ void main() {
 
   test('update version comparison is realtime-safe', () {
     expect(compareVersions('v1.9.0', appVersion), greaterThan(0));
-    expect(compareVersions('1.8.0', appVersion), 0);
+    expect(compareVersions(appVersion, appVersion), 0);
+    expect(compareVersions('v1.8.0', appVersion), lessThan(0));
     expect(compareVersions('v1.7.9', appVersion), lessThan(0));
   });
 }
