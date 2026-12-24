@@ -682,7 +682,12 @@ void main() {
     expect(compareVersions('v1.8.2-animation', '1.8.0'), greaterThan(0));
     expect(compareVersions('v1.8.2-animation', '1.8.2'), greaterThan(0));
     expect(compareVersions('v1.8.3', '1.8.2-animation'), greaterThan(0));
-    expect(compareVersions('v1.8.2-animation', appVersion), 0);
+    expect(compareVersions('v1.8.3', appVersion), 0);
+    expect(compareVersions('v1.8.3', '1.8.2-animation'), greaterThan(0));
+    expect(
+      compareVersions('v1.8.2-animation.1', '1.8.2-animation'),
+      greaterThan(0),
+    );
     expect(compareVersions('v1.7.9', appVersion), lessThan(0));
   });
 }

@@ -1,7 +1,7 @@
 part of '../main.dart';
 
-const appVersion = '1.8.2-animation';
-const _updateRepo = 'XbibzOfficial777/Bibz-Islamic-App';
+const appVersion = '1.8.3';
+const _updateRepo = 'XbibzOfficial777/QuranX';
 
 class UpdateAsset {
   const UpdateAsset({
