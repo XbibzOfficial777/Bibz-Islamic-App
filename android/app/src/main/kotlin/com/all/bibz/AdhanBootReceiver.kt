@@ -12,7 +12,7 @@ class AdhanBootReceiver : BroadcastReceiver() {
             "android.intent.action.QUICKBOOT_POWERON",
             "com.htc.intent.action.QUICKBOOT_POWERON",
             Intent.ACTION_TIMEZONE_CHANGED,
-            Intent.ACTION_TIME_SET -> {
+            "android.intent.action.TIME_SET" -> {
                 AdhanAlarmScheduler.rescheduleSaved(context)
             }
         }
