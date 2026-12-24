@@ -194,10 +194,16 @@ class _BibzAppState extends State<BibzApp> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         iconColor: scheme.onSurfaceVariant,
         titleTextStyle: TextStyle(
-          color: scheme.onSurface, fontSize: 16, height: 1.4,
-          fontWeight: FontWeight.w600),
+          color: scheme.onSurface,
+          fontSize: 16,
+          height: 1.4,
+          fontWeight: FontWeight.w600,
+        ),
         subtitleTextStyle: TextStyle(
-          color: scheme.onSurfaceVariant, fontSize: 13, height: 1.4),
+          color: scheme.onSurfaceVariant,
+          fontSize: 13,
+          height: 1.4,
+        ),
       ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(
@@ -209,9 +215,9 @@ class _BibzAppState extends State<BibzApp> {
         style: TextButton.styleFrom(
           minimumSize: const Size(48, 48),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24)),
-          textStyle: const TextStyle(
-            fontSize: 14, fontWeight: FontWeight.w600),
+            borderRadius: BorderRadius.circular(24),
+          ),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
       switchTheme: SwitchThemeData(
@@ -236,8 +242,11 @@ class _BibzAppState extends State<BibzApp> {
       dialogTheme: DialogThemeData(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         titleTextStyle: TextStyle(
-          color: scheme.onSurface, fontSize: 20, height: 1.3,
-          fontWeight: FontWeight.w700),
+          color: scheme.onSurface,
+          fontSize: 20,
+          height: 1.3,
+          fontWeight: FontWeight.w700,
+        ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: scheme.surfaceContainerLow,
@@ -260,23 +269,43 @@ class _BibzAppState extends State<BibzApp> {
     final base = brightness == Brightness.dark
         ? Typography.material2021().white
         : Typography.material2021().black;
-    return base.copyWith(
-      headlineMedium: base.headlineMedium?.copyWith(
-        fontSize: 28, height: 1.2, fontWeight: FontWeight.w800),
-      headlineSmall: base.headlineSmall?.copyWith(
-        fontSize: 24, height: 1.25, fontWeight: FontWeight.w800),
-      titleLarge: base.titleLarge?.copyWith(
-        fontSize: 22, height: 1.27, fontWeight: FontWeight.w700),
-      titleMedium: base.titleMedium?.copyWith(
-        fontSize: 16, height: 1.4, fontWeight: FontWeight.w700),
-      titleSmall: base.titleSmall?.copyWith(
-        fontSize: 14, height: 1.4, fontWeight: FontWeight.w600),
-      bodyLarge: base.bodyLarge?.copyWith(fontSize: 16, height: 1.5),
-      bodyMedium: base.bodyMedium?.copyWith(fontSize: 14, height: 1.45),
-      bodySmall: base.bodySmall?.copyWith(fontSize: 12, height: 1.4),
-      labelLarge: base.labelLarge?.copyWith(
-        fontSize: 14, height: 1.35, fontWeight: FontWeight.w600),
-    ).apply(fontFamily: appearance.resolvedFontFamily);
+    return base
+        .copyWith(
+          headlineMedium: base.headlineMedium?.copyWith(
+            fontSize: 28,
+            height: 1.2,
+            fontWeight: FontWeight.w800,
+          ),
+          headlineSmall: base.headlineSmall?.copyWith(
+            fontSize: 24,
+            height: 1.25,
+            fontWeight: FontWeight.w800,
+          ),
+          titleLarge: base.titleLarge?.copyWith(
+            fontSize: 22,
+            height: 1.27,
+            fontWeight: FontWeight.w700,
+          ),
+          titleMedium: base.titleMedium?.copyWith(
+            fontSize: 16,
+            height: 1.4,
+            fontWeight: FontWeight.w700,
+          ),
+          titleSmall: base.titleSmall?.copyWith(
+            fontSize: 14,
+            height: 1.4,
+            fontWeight: FontWeight.w600,
+          ),
+          bodyLarge: base.bodyLarge?.copyWith(fontSize: 16, height: 1.5),
+          bodyMedium: base.bodyMedium?.copyWith(fontSize: 14, height: 1.45),
+          bodySmall: base.bodySmall?.copyWith(fontSize: 12, height: 1.4),
+          labelLarge: base.labelLarge?.copyWith(
+            fontSize: 14,
+            height: 1.35,
+            fontWeight: FontWeight.w600,
+          ),
+        )
+        .apply(fontFamily: appearance.resolvedFontFamily);
   }
 
   @override
@@ -291,8 +320,10 @@ class _BibzAppState extends State<BibzApp> {
         final media = MediaQuery.of(context);
         // Skala teks sistem (aksesibilitas) tidak ditimpa; pilihan
         // user mengalikannya, dibatasi agar layout tidak pecah.
-        final scale = (media.textScaler.scale(1) * appearance.textScale)
-            .clamp(0.85, 2.0);
+        final scale = (media.textScaler.scale(1) * appearance.textScale).clamp(
+          0.85,
+          2.0,
+        );
         return MediaQuery(
           data: media.copyWith(textScaler: TextScaler.linear(scale)),
           child: child ?? const SizedBox.shrink(),
@@ -769,10 +800,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
         ],
         const SizedBox(height: 24),
-        Text(
-          'Surah pilihan',
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
+        Text('Surah pilihan', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
         ...surahCatalog.take(5).map((surah) => _surahTile(context, surah)),
       ],
@@ -867,10 +895,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget _settingsTab(BuildContext context) => ListView(
     padding: const EdgeInsets.all(20),
     children: [
-      Text(
-        'Pengaturan',
-        style: Theme.of(context).textTheme.headlineSmall,
-      ),
+      Text('Pengaturan', style: Theme.of(context).textTheme.headlineSmall),
       const SizedBox(height: 16),
       AppearanceSettingsCard(
         appearance: widget.appearance,
@@ -961,7 +986,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 /// masjid dari file user sebagai ilustrasi di bawahnya, lalu pintasan
 /// jadwal sholat. Tidak ada teks yang ditumpuk di atas animasi.
 class _MosqueBanner extends StatefulWidget {
-  const _MosqueBanner({this.onOpenPrayer, this.savedCityName, this.active = true});
+  const _MosqueBanner({
+    this.onOpenPrayer,
+    this.savedCityName,
+    this.active = true,
+  });
 
   /// Null = banner hanya menampilkan lokasi, tanpa tombol aksi
   /// (layar Jadwal Sholat/Tentang tidak butuh tombol duplikat/mati).

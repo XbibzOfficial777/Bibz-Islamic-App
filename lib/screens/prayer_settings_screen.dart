@@ -833,19 +833,19 @@ class _PrayerCountdown extends StatelessWidget {
               '${moment.time.minute.toString().padLeft(2, '0')}',
           child: ExcludeSemantics(
             child: Card(
-          color: theme.colorScheme.primaryContainer,
-          child: ListTile(
-            leading: const Icon(Icons.timer_outlined),
-            title: Text(
-              'Adzan berikutnya: ${PrayerReminderService._displayName(moment.name)}',
-            ),
-            subtitle: Text(
-              '$countdown • ${moment.time.hour.toString().padLeft(2, '0')}:${moment.time.minute.toString().padLeft(2, '0')}',
-              style: const TextStyle(
-                fontFeatures: [FontFeature.tabularFigures()],
+              color: theme.colorScheme.primaryContainer,
+              child: ListTile(
+                leading: const Icon(Icons.timer_outlined),
+                title: Text(
+                  'Adzan berikutnya: ${PrayerReminderService._displayName(moment.name)}',
+                ),
+                subtitle: Text(
+                  '$countdown • ${moment.time.hour.toString().padLeft(2, '0')}:${moment.time.minute.toString().padLeft(2, '0')}',
+                  style: const TextStyle(
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
               ),
-            ),
-          ),
             ),
           ),
         );
@@ -878,9 +878,8 @@ class _PrayerTimeRow extends StatelessWidget {
       subtitle: isNext ? const Text('Berikutnya') : null,
       trailing: Text(
         time,
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ),
+        style: Theme.of(context).textTheme.titleMedium
+            ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
       ),
     );
   }
