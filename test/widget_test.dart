@@ -1723,6 +1723,27 @@ void storageTests() {
           },
         );
       }
+      if (request.url.path.endsWith('/releases.atom')) {
+        return http.Response(
+          '<feed><entry><link href="https://github.com/'
+          'XbibzOfficial777/QuranX/releases/tag/v1.8.16"/>'
+          '<content type="html">&lt;p&gt;QuranX 1.8.16&lt;/p&gt;'
+          '&lt;p&gt;• Fixed&lt;/p&gt;&lt;ul&gt;'
+          '&lt;li&gt;Trigger update diperbaiki&lt;/li&gt;&lt;/ul&gt;'
+          '&lt;p&gt;Add New Features&lt;/p&gt;&lt;ul&gt;'
+          '&lt;li&gt;Tombol Cek update&lt;/li&gt;&lt;/ul&gt;'
+          '</content></entry></feed>',
+          200,
+          headers: {'content-type': 'application/atom+xml; charset=utf-8'},
+        );
+      }
+      if (request.url.path.contains('/expanded_assets/')) {
+        return http.Response(
+          '<a>quranx-arm64-release.apk</a><span>26.2 MB</span>'
+          '<a>quranx-armv7-release.apk</a><span>24.5 MB</span>',
+          200,
+        );
+      }
       return http.Response(
         '',
         302,
@@ -1745,6 +1766,17 @@ void storageTests() {
       contains('quranx-arm64-release.apk'),
     );
     expect(checker.lastDiagnostic, contains('redirect'));
+    // Changelog asli tampil di sheet, bukan placeholder ke GitHub,
+    // dan ukuran APK sebenarnya, bukan 0.0 MB.
+    expect(offer?.notes, contains('QuranX 1.8.16'));
+    expect(offer?.notes, contains('• Fixed'));
+    expect(offer?.notes, contains('- Trigger update diperbaiki'));
+    expect(offer?.notes, contains('Add New Features'));
+    expect(offer?.notes, isNot(contains('halaman GitHub')));
+    final arm64 = offer!.assets.firstWhere(
+      (a) => a.name == 'quranx-arm64-release.apk',
+    );
+    expect(arm64.size, (26.2 * 1048576).round());
     // API sedang dijeda: cek berikutnya tidak membakar kuota API.
     checker.markOffered('1.8.16');
     await checker.check(force: true);
