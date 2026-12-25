@@ -1286,4 +1286,33 @@ void storageTests() {
       AyahAudioButtonState.play,
     );
   });
+
+  testWidgets('picker opsi membuka menu dan mengganti nilai', (tester) async {
+    QuranXAppearance? changed;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: AppearanceSettingsCard(
+              appearance: const QuranXAppearance(),
+              onChanged: (value) async => changed = value,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // Field Font antarmuka menampilkan nilai terpilih.
+    expect(find.text('System Sans'), findsOneWidget);
+    await tester.ensureVisible(find.text('System Sans'));
+    await tester.tap(find.text('System Sans'));
+    await tester.pumpAndSettle();
+    // Menu terbuka dengan semua pilihan.
+    expect(find.text('Serif'), findsOneWidget);
+    expect(find.text('Monospace'), findsOneWidget);
+    await tester.tap(find.text('Serif'));
+    await tester.pumpAndSettle();
+    expect(changed?.fontFamily, 'serif');
+    expect(tester.takeException(), isNull);
+  });
 }

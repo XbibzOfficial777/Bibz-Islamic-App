@@ -27,13 +27,8 @@ class AppearanceSettingsCard extends StatelessWidget {
       children: [
         Text(label, style: Theme.of(context).textTheme.labelLarge),
         const SizedBox(height: 8),
-        DropdownButtonFormField<T>(
-          initialValue: initialValue,
-          isExpanded: true,
-          decoration: const InputDecoration(
-            isDense: true,
-            contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          ),
+        _OptionPicker<T>(
+          value: initialValue,
           items: items,
           onChanged: onChanged,
         ),
@@ -231,6 +226,121 @@ class _TextScaleSliderState extends State<_TextScaleSlider> {
           },
         ),
       ],
+    );
+  }
+}
+
+/// Pemilih opsi gaya Material 3: field pill membulat dan menu
+/// terbukanya satu gaya (membulat, warna permukaan selaras),
+/// membuka dengan animasi bawaan MenuAnchor, chevron berputar
+/// halus, pilihan terpilih ter-highlight + centang. Mengganti
+/// DropdownButtonFormField yang menunya kotak lebar penuh dengan
+/// gaya berbeda dari field-nya dan muncul kaku.
+class _OptionPicker<T> extends StatelessWidget {
+  const _OptionPicker({
+    required this.value,
+    required this.items,
+    required this.onChanged,
+  });
+
+  final T value;
+  final List<DropdownMenuItem<T>> items;
+  final ValueChanged<T?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final selected = items.firstWhere(
+      (item) => item.value == value,
+      orElse: () => items.first,
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) => MenuAnchor(
+        style: MenuStyle(
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          ),
+          backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainer),
+          elevation: const WidgetStatePropertyAll(3),
+          padding: const WidgetStatePropertyAll(EdgeInsets.all(8)),
+        ),
+        alignmentOffset: const Offset(0, 6),
+        builder: (context, controller, child) {
+          final open = controller.isOpen;
+          return InkWell(
+            borderRadius: BorderRadius.circular(28),
+            onTap: () => open ? controller.close() : controller.open(),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest.withValues(
+                  alpha: open ? 0.85 : 0.55,
+                ),
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(
+                  color: open ? scheme.primary : Colors.transparent,
+                  width: 2,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: DefaultTextStyle(
+                      style: theme.textTheme.bodyLarge!,
+                      child: selected.child,
+                    ),
+                  ),
+                  AnimatedRotation(
+                    turns: open ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    child: Icon(
+                      Icons.expand_more,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+        menuChildren: [
+          for (final item in items)
+            MenuItemButton(
+              onPressed: () => onChanged(item.value),
+              leadingIcon: item.value == value
+                  ? Icon(Icons.check, color: scheme.primary)
+                  : const SizedBox(width: 24),
+              style: ButtonStyle(
+                shape: WidgetStatePropertyAll(
+                  RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                backgroundColor: item.value == value
+                    ? WidgetStatePropertyAll(scheme.secondaryContainer)
+                    : null,
+                foregroundColor: WidgetStatePropertyAll(
+                  item.value == value
+                      ? scheme.onSecondaryContainer
+                      : scheme.onSurface,
+                ),
+                padding: const WidgetStatePropertyAll(
+                  EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                ),
+              ),
+              child: SizedBox(
+                // Lebar menu mengikuti lebar field, bukan kotak
+                // selebar layar dengan gaya sendiri.
+                width: (constraints.maxWidth - 88).clamp(120, 640),
+                child: item.child,
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

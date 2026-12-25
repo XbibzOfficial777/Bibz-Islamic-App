@@ -395,6 +395,13 @@ ThemeData quranxTheme(
       ),
       showDragHandle: true,
     ),
+    // Menu popup satu gaya dengan field/picker: membulat, warna
+    // permukaan Material 3, bukan kotak gaya lama.
+    popupMenuTheme: PopupMenuThemeData(
+      color: scheme.surfaceContainer,
+      elevation: 3,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    ),
     drawerTheme: DrawerThemeData(
       backgroundColor: scheme.surfaceContainerLow,
       width: 320,
