@@ -4,68 +4,72 @@
 
 # QuranX
 
-Aplikasi Al-Quran Android offline-first dengan mode mushaf per halaman,
-jadwal sholat dan adzan yang tersinkron lokasi, serta pembaruan langsung
-dari GitHub Releases. Dikembangkan oleh **Xbibz Official Technology ID**.
+**English** · [Bahasa Indonesia](README.id.md)
+
+An offline-first Android Quran app with a page-by-page mushaf reading
+mode, location-synced prayer times and adhan, and in-app updates from
+GitHub Releases. Developed by **Xbibz Official Technology ID**.
 
 [![Release](https://img.shields.io/github/v/release/XbibzOfficial777/QuranX?style=flat-square)](https://github.com/XbibzOfficial777/QuranX/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/XbibzOfficial777/QuranX/android-release.yml?style=flat-square&label=CI)](https://github.com/XbibzOfficial777/QuranX/actions/workflows/android-release.yml)
 [![Downloads](https://img.shields.io/github/downloads/XbibzOfficial777/QuranX/total?style=flat-square)](https://github.com/XbibzOfficial777/QuranX/releases)
 [![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Android-3ddc84?style=flat-square&logo=android&logoColor=white)](#unduh)
-[![Flutter](https://img.shields.io/badge/Flutter-3.50-02569b?style=flat-square&logo=flutter&logoColor=white)](#build-dari-source)
-[![Material You](https://img.shields.io/badge/Material%20You-dynamic%20color-6750a4?style=flat-square)](#fitur)
+[![Platform](https://img.shields.io/badge/platform-Android-3ddc84?style=flat-square&logo=android&logoColor=white)](#download)
+[![Flutter](https://img.shields.io/badge/Flutter-3.50-02569b?style=flat-square&logo=flutter&logoColor=white)](#build-from-source)
+[![Material You](https://img.shields.io/badge/Material%20You-dynamic%20color-6750a4?style=flat-square)](#features)
 
 </div>
 
-## Fitur
+## Features
 
-- **Mode mushaf** — membaca per halaman seperti mushaf, geser halaman
-  dengan animasi kertas dibuka mengikuti jari, atau mode daftar ayat
-  dengan transliterasi dan terjemahan Indonesia. Ketuk ayat untuk
-  terjemahan, audio, dan bookmark.
-- **114 surah** — daftar surah dengan nama Arab, Makkiyah/Madaniyah,
-  dan jumlah ayat; pencarian nama, nomor, juz, dan kata kunci ayat.
-- **Offline-first** — surah dan audio yang sudah diunduh tetap bisa
-  dibaca dan diputar tanpa jaringan; unduhan dikelola per surah dengan
-  mode pilih dan hapus massal.
-- **Jadwal sholat dan adzan** — lokasi dari koordinat GPS (tersimpan,
-  tidak fetch ulang tiap dibuka), hitung mundur, notifikasi
-  "Sedang Menunggu Adzan" di lock screen dengan tombol Hentikan, dan
-  11 pilihan nada adzan dengan pratinjau.
-- **Tanggal lengkap** — hari, pasaran Jawa (Legi, Pahing, Pon, Wage,
-  Kliwon), tanggal Hijriah, kalender bulanan, dan catatan libur
-  nasional Indonesia.
-- **Tema musiman realtime** — tampilan menyesuaikan hari Jumat,
-  Ramadan, Idul Fitri, Idul Adha, dan Natal (salju), bisa dinonaktifkan
-  dari Pengaturan. Mode terang dan gelap mengikuti Material You.
-- **Cuaca dan gempa** — cuaca dari lokasi dan data gempa BMKG beserta
-  shakemap.
-- **Penyimpanan terkendali** — manajemen cache dan media terunduh
-  dengan ukuran nyata dan hapus massal.
-- **Update dalam aplikasi** — memeriksa GitHub Releases, menampilkan
-  changelog, mengunduh APK sesuai arsitektur perangkat dengan
-  persentase dan resume, lalu membersihkan APK lama setelah terpasang.
+- **Mushaf mode** — read page by page like a printed mushaf, turning
+  pages with a paper-opening animation that follows your finger, or
+  switch to the ayah list with transliteration and Indonesian
+  translation. Tap an ayah for its translation, audio, and bookmark.
+- **114 surahs** — surah list with Arabic names, Makkiyah/Madaniyah,
+  and ayah counts; search by name, number, juz, or ayah keyword.
+- **Offline-first** — downloaded surahs and audio stay readable and
+  playable without a network; downloads are managed per surah with
+  selection mode and batch delete.
+- **Prayer times and adhan** — location from GPS coordinates (saved,
+  never refetched on every open), countdown, a lock-screen
+  "waiting for adhan" notification with a stop button, and 11 adhan
+  tones with preview.
+- **Complete date** — day, Javanese pasaran (Legi, Pahing, Pon, Wage,
+  Kliwon), Hijri date, a monthly calendar, and Indonesian national
+  holiday notes.
+- **Realtime seasonal themes** — the interface adapts to Friday,
+  Ramadan, Eid al-Fitr, Eid al-Adha, and Christmas (snow), and can be
+  turned off in Settings. Light and dark modes follow Material You.
+- **Weather and earthquakes** — location weather and BMKG earthquake
+  data with shakemaps.
+- **Controlled storage** — cache and downloaded-media management with
+  real sizes and batch delete.
+- **In-app updates** — checks GitHub Releases, shows the changelog,
+  downloads the APK for your device architecture with percentage and
+  resume, then cleans up the old APK after installation.
 
-## Unduh
+## Download
 
-APK tersedia di [GitHub Releases](https://github.com/XbibzOfficial777/QuranX/releases/latest),
-dipecah per arsitektur:
+APKs are published on
+[GitHub Releases](https://github.com/XbibzOfficial777/QuranX/releases/latest),
+split per architecture:
 
-| Berkas | Perangkat |
+| File | Device |
 | --- | --- |
-| `quranx-arm64-release.apk` | HP Android modern (kebanyakan perangkat) |
-| `quranx-armv7-release.apk` | HP 32-bit lama |
-| `quranx-x86_64-release.apk` | Emulator |
-| `quranx-universal-release.apk` | Semua arsitektur dalam satu berkas |
+| `quranx-arm64-release.apk` | Modern Android phones (most devices) |
+| `quranx-armv7-release.apk` | Older 32-bit phones |
+| `quranx-x86_64-release.apk` | Emulators |
+| `quranx-universal-release.apk` | All architectures in one file |
 
-Verifikasi berkas dengan `SHA256SUMS.txt` yang disertakan di setiap
-release. Setelah terpasang, pembaruan berikutnya bisa dilakukan dari
-dalam aplikasi.
+Verify downloads against the `SHA256SUMS.txt` included in every
+release. After installing, later updates can be done from inside the
+app.
 
-## Build dari source
+## Build from source
 
-Prasyarat: Flutter 3.50.4, Dart 3.14, Java 17, Android SDK platform 37.
+Requirements: Flutter 3.50.4, Dart 3.14, Java 17, Android SDK
+platform 37.
 
 ```bash
 git clone https://github.com/XbibzOfficial777/QuranX.git
@@ -76,28 +80,28 @@ flutter test
 flutter build apk --release --split-per-abi
 ```
 
-Build release resmi ditandatangani melalui GitHub Actions; lihat
-[workflow Android Release](.github/workflows/android-release.yml).
+Official release builds are signed through GitHub Actions; see the
+[Android Release workflow](.github/workflows/android-release.yml).
 
-## Teknologi
+## Technology
 
-Flutter dan Dart, Material 3 dengan dynamic color, just_audio untuk
-audio ayat dan adzan, data surah dari Bibz Islamic API dengan cache
-lokal tervalidasi, cuaca Open-Meteo, dan data gempa BMKG.
+Flutter and Dart, Material 3 with dynamic color, just_audio for ayah
+and adhan audio, surah data from the Bibz Islamic API with a validated
+local cache, Open-Meteo weather, and BMKG earthquake data.
 
-## Kontribusi
+## Contributing
 
-Laporan bug dan usulan fitur diterima melalui
-[Issues](https://github.com/XbibzOfficial777/QuranX/issues) dan
+Bug reports and feature requests are welcome in
+[Issues](https://github.com/XbibzOfficial777/QuranX/issues) and
 [Discussions](https://github.com/XbibzOfficial777/QuranX/discussions).
-Baca [CONTRIBUTING.md](CONTRIBUTING.md) sebelum mengirim pull request,
-dan [SECURITY.md](SECURITY.md) untuk melaporkan masalah keamanan.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before sending a pull request,
+and [SECURITY.md](SECURITY.md) for reporting security issues.
 
-## Dukungan
+## Support
 
-Pengembangan QuranX bisa didukung melalui
+QuranX development can be supported through
 [Sociabuzz](https://sociabuzz.com/xbibzofficial/donate).
 
-## Lisensi
+## License
 
 [MIT](LICENSE) © Xbibz Official Technology ID
