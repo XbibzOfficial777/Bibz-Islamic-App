@@ -1285,6 +1285,35 @@ void storageTests() {
     );
   });
 
+  test('pencarian surah cocok nama, potongan nama, dan nomor', () async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final repository = QuranRepository(
+      QuranApiClient(),
+      LocalStore(preferences),
+    );
+    expect(repository.searchSurah('yasin').single['surahNumber'], 36);
+    expect(repository.searchSurah('ali imran').single['surahNumber'], 3);
+    expect(repository.searchSurah('imran').single['surahNumber'], 3);
+    expect(repository.searchSurah('36').single['title'], '36. Yasin');
+    expect(repository.searchSurah('tidakada'), isEmpty);
+  });
+
+  test('hasil pencarian online dinormalisasi judul dan cuplikan', () async {
+    final client = http_testing.MockClient((request) async {
+      return http.Response(
+        '{"success":true,"data":{"results":['
+        '{"surahNumber":1,"ayahNumber":1,'
+        '"translationId":"Dengan nama Allah Yang Maha Pengasih."}]}}',
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    final results = await QuranApiClient(client: client).search('P');
+    expect(results.single['title'], 'QS. 1:1 \u2022 Al-Fatihah');
+    expect(results.single['subtitle'], contains('Maha Pengasih'));
+  });
+
   testWidgets('picker opsi membuka menu dan mengganti nilai', (tester) async {
     QuranXAppearance? changed;
     await tester.pumpWidget(

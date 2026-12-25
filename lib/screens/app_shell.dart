@@ -1015,9 +1015,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   (result) => Card(
                     child: ListTile(
                       title: Text(
-                        'QS. ${result['surahNumber']}:${result['ayahNumber']}',
+                        result['title'] as String? ??
+                            'QS. ${result['surahNumber']}:${result['ayahNumber']}',
                       ),
-                      subtitle: Text(result['translationId'] as String? ?? ''),
+                      subtitle: Text(
+                        result['subtitle'] as String? ??
+                            result['translationId'] as String? ??
+                            '',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       onTap: () => _openSurah(
                         context,
                         result['surahNumber'] as int,

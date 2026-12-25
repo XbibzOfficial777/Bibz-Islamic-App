@@ -160,9 +160,23 @@ class QuranApiClient {
       throw ApiException(body['message'] as String? ?? 'Pencarian gagal');
     }
     final data = Map<String, dynamic>.from(body['data'] as Map);
-    return (data['results'] as List)
-        .map((item) => Map<String, dynamic>.from(item as Map))
-        .toList();
+    return (data['results'] as List).map((item) {
+      final result = Map<String, dynamic>.from(item as Map);
+      final surahNumber = result['surahNumber'] as int?;
+      final ayahNumber = result['ayahNumber'] as int? ?? 1;
+      final surahName = surahCatalog
+          .where((summary) => summary.number == surahNumber)
+          .map((summary) => summary.name)
+          .firstOrNull;
+      result['title'] = surahName == null
+          ? 'QS. $surahNumber:$ayahNumber'
+          : 'QS. $surahNumber:$ayahNumber • $surahName';
+      result['subtitle'] =
+          result['translationId'] as String? ??
+          result['latinText'] as String? ??
+          '';
+      return result;
+    }).toList();
   }
 }
 
@@ -274,12 +288,15 @@ class QuranRepository {
   }
 
   List<Map<String, dynamic>> searchSurah(String query) {
-    final normalized = query.trim().toLowerCase();
+    String normalize(String value) =>
+        value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final normalized = normalize(query);
+    if (normalized.isEmpty) return [];
     return surahCatalog
         .where(
           (summary) =>
               summary.number.toString() == normalized ||
-              summary.name.toLowerCase().contains(normalized),
+              normalize(summary.name).contains(normalized),
         )
         .map(
           (summary) => {
