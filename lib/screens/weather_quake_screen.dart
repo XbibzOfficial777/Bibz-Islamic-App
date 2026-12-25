@@ -117,14 +117,6 @@ class _WeatherQuakeScreenState extends State<WeatherQuakeScreen> {
                     ),
                   ),
                 ],
-                const SizedBox(height: 12),
-                Text(
-                  'Sumber: Open-Meteo (cuaca), animasi Meteocons '
-                  '(MIT, Bas Milius), dan data terbuka BMKG '
-                  '(gempa). Info gempa adalah kejadian terkini yang '
-                  'sudah terjadi, bukan prediksi.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
               ],
             ),
           ),
@@ -346,11 +338,6 @@ class _WeatherQuakeScreenState extends State<WeatherQuakeScreen> {
               ],
               if (value.shakemapFile.isNotEmpty) ...[
                 const SizedBox(height: 16),
-                Text(
-                  'Peta guncangan (shakemap BMKG)',
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                const SizedBox(height: 8),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(20),
                   child: Image.network(

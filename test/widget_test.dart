@@ -12,6 +12,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:page_turn_animation/page_turn_animation.dart';
 import 'package:quranx/main.dart';
 
 void main() {
@@ -1560,5 +1561,79 @@ void storageTests() {
     tag = 'v1.8.14';
     await preferences.remove('update_release_etag_v1');
     expect((await checker.check())?.version, '1.8.14');
+  });
+
+  testWidgets('page curl mushaf: drag membalik halaman', (tester) async {
+    final controller = PageTurnController();
+    var page = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ClipRect(
+            child: PageTurnView.builder(
+              controller: controller,
+              edge: PageTurnEdge.right,
+              itemCount: 3,
+              onPageChanged: (value) => page = value,
+              itemBuilder: (context, index) => ColoredBox(
+                color: Colors.white,
+                child: Center(child: Text('Halaman $index')),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Halaman 0'), findsOneWidget);
+    // Geser dari kiri ke kanan (RTL mushaf, jilid kanan).
+    await tester.fling(find.byType(PageTurnView), const Offset(500, 0), 1200);
+    await tester.pumpAndSettle();
+    expect(page, 1);
+    controller.dispose();
+  });
+
+  testWidgets('bookmark geser = hapus + Urungkan', (tester) async {
+    var items = ['10:29', '10:28'];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => ListView(
+              children: [
+                for (final key in items)
+                  Dismissible(
+                    key: ValueKey('bookmark-$key'),
+                    direction: DismissDirection.horizontal,
+                    background: const ColoredBox(color: Colors.red),
+                    secondaryBackground: const ColoredBox(color: Colors.red),
+                    onDismissed: (_) {
+                      setState(() => items = [...items]..remove(key));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Bookmark QS. $key dihapus'),
+                          action: SnackBarAction(
+                            label: 'Urungkan',
+                            onPressed: () =>
+                                setState(() => items = [...items, key]),
+                          ),
+                        ),
+                      );
+                    },
+                    child: ListTile(title: Text('QS. $key')),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.drag(find.text('QS. 10:29'), const Offset(-400, 0));
+    await tester.pumpAndSettle();
+    expect(items, ['10:28']);
+    expect(find.text('Urungkan'), findsOneWidget);
+    await tester.tap(find.text('Urungkan'));
+    await tester.pumpAndSettle();
+    expect(items, contains('10:29'));
   });
 }

@@ -630,7 +630,7 @@ class _MushafView extends StatefulWidget {
 
 class _MushafViewState extends State<_MushafView> {
   late final List<List<Ayah>> _pages;
-  late final PageController _controller;
+  late final PageTurnController _controller;
   late int _page;
 
   @override
@@ -641,7 +641,7 @@ class _MushafViewState extends State<_MushafView> {
       (page) => page.any((ayah) => ayah.number == widget.initialAyah),
     );
     if (_page < 0) _page = 0;
-    _controller = PageController(initialPage: _page);
+    _controller = PageTurnController(initialPage: _page);
   }
 
   @override
@@ -652,11 +652,7 @@ class _MushafViewState extends State<_MushafView> {
 
   void _goTo(int page) {
     if (page < 0 || page >= _pages.length) return;
-    _controller.animateToPage(
-      page,
-      duration: const Duration(milliseconds: 420),
-      curve: Curves.easeOutCubic,
-    );
+    if (_controller.isAttached) _controller.animateToPage(page);
   }
 
   @override
@@ -670,80 +666,32 @@ class _MushafViewState extends State<_MushafView> {
     return Column(
       children: [
         Expanded(
-          child: PageView.builder(
-            controller: _controller,
-            reverse: true,
-            itemCount: _pages.length,
-            onPageChanged: (page) {
-              setState(() => _page = page);
-              widget.onPageAyah(_pages[page].first.number);
-            },
-            itemBuilder: (context, index) {
-              return AnimatedBuilder(
-                animation: _controller,
-                builder: (context, child) {
-                  var delta = 0.0;
-                  if (_controller.hasClients &&
-                      _controller.position.haveDimensions) {
-                    delta = ((_controller.page ?? _page.toDouble()) - index)
-                        .clamp(-1.0, 1.0);
-                  }
-                  final turning = delta.abs();
-                  // Page flip ala FlipHTML5: halaman melengkung
-                  // membalik di tepi jilid mengikuti jari (sudut
-                  // besar + perspektif), bayangan lipatan dan
-                  // sorotan tepi kertas bergerak bersamanya.
-                  // Hanya transform/opacity, halaman tetangga saja
-                  // yang dirender PageView.
-                  final matrix = Matrix4.identity()
-                    ..setEntry(3, 2, 0.0016)
-                    ..rotateY(delta * 1.15);
-                  return Transform(
-                    transform: matrix,
-                    alignment: delta >= 0
-                        ? Alignment.centerLeft
-                        : Alignment.centerRight,
-                    child: Stack(
-                      children: [
-                        child!,
-                        if (turning > 0.01)
-                          Positioned.fill(
-                            child: IgnorePointer(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(24),
-                                  gradient: LinearGradient(
-                                    begin: delta >= 0
-                                        ? Alignment.centerLeft
-                                        : Alignment.centerRight,
-                                    end: delta >= 0
-                                        ? Alignment.centerRight
-                                        : Alignment.centerLeft,
-                                    stops: const [0, 0.35, 0.7, 1],
-                                    colors: [
-                                      Colors.black.withValues(
-                                        alpha: 0.38 * turning,
-                                      ),
-                                      Colors.black.withValues(
-                                        alpha: 0.16 * turning,
-                                      ),
-                                      Colors.white.withValues(
-                                        alpha: 0.10 * turning,
-                                      ),
-                                      Colors.transparent,
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  );
-                },
-                child: _pageContent(context, index, paper),
-              );
-            },
+          // Page curl asli ala FlipHTML5 (package
+          // page_turn_animation, MIT): halaman melengkung
+          // membalik dari tepi jilid kanan (RTL mushaf)
+          // mengikuti jari, sisi belakang kertas dan bayangan
+          // lipatan bergerak, snap/fling natural. Segments
+          // dibatasi agar ringan di HP kelas menengah.
+          child: ClipRect(
+            child: PageTurnView.builder(
+              controller: _controller,
+              edge: PageTurnEdge.right,
+              itemCount: _pages.length,
+              preloadPages: 1,
+              duration: const Duration(milliseconds: 650),
+              style: PageTurnStyle(
+                backgroundColor: paper,
+                shadowOpacity: 0.85,
+                curlIntensity: 1.15,
+                segments: 60,
+              ),
+              onPageChanged: (page) {
+                setState(() => _page = page);
+                widget.onPageAyah(_pages[page].first.number);
+              },
+              itemBuilder: (context, index) =>
+                  _pageContent(context, index, paper),
+            ),
           ),
         ),
         Padding(
