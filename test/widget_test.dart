@@ -1522,4 +1522,43 @@ void storageTests() {
     final font = await rootBundle.load('assets/fonts/Amiri-Regular.ttf');
     expect(font.lengthInBytes, greaterThan(100000));
   });
+
+  test('updater realtime: snooze per versi, ETag, re-offer', () async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    var now = DateTime(2026, 12, 25, 14);
+    var tag = 'v1.8.13';
+    var requests = 0;
+    final client = http_testing.MockClient((request) async {
+      requests++;
+      if (request.headers['if-none-match'] == '"etag-1"') {
+        return http.Response('', 304);
+      }
+      return http.Response(
+        '{"tag_name":"$tag","html_url":"https://example.test",'
+        '"body":"## Changelog","assets":[]}',
+        200,
+        headers: {'etag': '"etag-1"'},
+      );
+    });
+    final checker = UpdateChecker(
+      client: client,
+      installedVersionProvider: () async => '1.8.12',
+      preferences: preferences,
+      now: () => now,
+    );
+    expect((await checker.check())?.version, '1.8.13');
+    // Ditutup tanpa "Nanti": tidak ditawari lagi seketika...
+    expect(await checker.check(), isNull);
+    // ...tapi muncul lagi setelah 30 menit (304 dari cache ETag).
+    now = now.add(const Duration(minutes: 31));
+    expect((await checker.check())?.version, '1.8.13');
+    expect(requests, greaterThan(1));
+    // Snooze 1.8.13 tidak menahan versi yang lebih baru.
+    await checker.snooze('1.8.13');
+    expect(await checker.check(), isNull);
+    tag = 'v1.8.14';
+    await preferences.remove('update_release_etag_v1');
+    expect((await checker.check())?.version, '1.8.14');
+  });
 }
