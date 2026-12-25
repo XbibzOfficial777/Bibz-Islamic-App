@@ -271,7 +271,13 @@ class _OptionPickerState<T> extends State<_OptionPicker<T>>
     super.dispose();
   }
 
-  Future<void> _toggle() => _open ? _close() : _show();
+  Future<void> _toggle() async {
+    if (_open) {
+      await _close();
+    } else {
+      _show();
+    }
+  }
 
   Future<void> _close() async {
     if (!_open) return;
