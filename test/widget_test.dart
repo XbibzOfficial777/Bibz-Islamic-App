@@ -680,15 +680,15 @@ void main() {
     expect(find.text('full stack trace'), findsNothing);
     for (
       var i = 0;
-      i < 6 && find.text('Report Issue').evaluate().isEmpty;
+      i < 6 && find.text('Laporkan masalah').evaluate().isEmpty;
       i++
     ) {
       await tester.drag(find.byType(ListView).first, const Offset(0, -400));
       await tester.pump(const Duration(milliseconds: 200));
     }
     expect(find.text('Kirim laporan via email'), findsWidgets);
-    expect(find.text('Copy Full Error Log'), findsWidgets);
-    expect(find.text('Report Issue'), findsWidgets);
+    expect(find.text('Salin log lengkap'), findsWidgets);
+    expect(find.text('Laporkan masalah'), findsWidgets);
   });
 
   testWidgets('QuranX home displays the Quran navigation', (
@@ -1002,66 +1002,210 @@ void storageTests() {
     // (Indonesia); 10 Dzulhijjah 1446 H tabular = 7 Jun 2025.
     expect(hijriFromGregorian(DateTime(2025, 3, 1)).toString(), '1/9/1446 H');
     expect(hijriFromGregorian(DateTime(2025, 3, 31)).toString(), '1/10/1446 H');
-    expect(detectSeasonalMoment(DateTime(2025, 3, 1)), SeasonalMoment.ramadan);
-    expect(detectSeasonalMoment(DateTime(2025, 3, 31)), SeasonalMoment.eidFitr);
-    expect(detectSeasonalMoment(DateTime(2025, 4, 2)), SeasonalMoment.eidFitr);
-    expect(detectSeasonalMoment(DateTime(2025, 6, 7)), SeasonalMoment.eidAdha);
     expect(
-      detectSeasonalMoment(DateTime(2026, 12, 25)),
+      detectSeasonalState(DateTime(2025, 3, 1)).primary,
+      SeasonalMoment.ramadan,
+    );
+    expect(
+      detectSeasonalState(DateTime(2025, 3, 31)).primary,
+      SeasonalMoment.eidFitr,
+    );
+    expect(
+      detectSeasonalState(DateTime(2025, 4, 2)).primary,
+      SeasonalMoment.eidFitr,
+    );
+    expect(
+      detectSeasonalState(DateTime(2025, 6, 7)).primary,
+      SeasonalMoment.eidAdha,
+    );
+    expect(
+      detectSeasonalState(DateTime(2026, 12, 24)).primary,
       SeasonalMoment.christmas,
     );
-    expect(detectSeasonalMoment(DateTime(2026, 12, 18)), SeasonalMoment.friday);
-    expect(detectSeasonalMoment(DateTime(2026, 12, 22)), SeasonalMoment.none);
+    final friday = detectSeasonalState(DateTime(2026, 12, 18));
+    expect(friday.primary, SeasonalMoment.none);
+    expect(friday.isFriday, isTrue);
+    expect(detectSeasonalState(DateTime(2026, 12, 22)), SeasonalState.none);
   });
 
-  test('seasonal priority and toggle resolve correctly', () {
-    // Jumat saat Ramadan memakai Ramadan; Natal hari Jumat memakai Natal.
-    expect(detectSeasonalMoment(DateTime(2025, 3, 7)), SeasonalMoment.ramadan);
+  test('friday stacks with christmas ramadan and lebaran', () {
+    // 25 Des 2026 hari Jumat: Natal + Jumat tampil bersamaan.
+    final christmasFriday = detectSeasonalState(DateTime(2026, 12, 25));
+    expect(christmasFriday.primary, SeasonalMoment.christmas);
+    expect(christmasFriday.isFriday, isTrue);
+    expect(christmasFriday.snowing, isTrue);
+    expect(christmasFriday.label, 'Natal & Jumat');
+    expect(christmasFriday.disableLabel, 'Nonaktifkan Tema Natal & Jumat');
+    expect(christmasFriday.moments, [
+      SeasonalMoment.christmas,
+      SeasonalMoment.friday,
+    ]);
+    // 7 Mar 2025 hari Jumat di bulan Ramadan.
+    final ramadanFriday = detectSeasonalState(DateTime(2025, 3, 7));
+    expect(ramadanFriday.primary, SeasonalMoment.ramadan);
+    expect(ramadanFriday.isFriday, isTrue);
+    expect(ramadanFriday.label, 'Ramadan & Jumat');
+    // 20 Mar 2026 = 1 Syawal 1447 H tabular, hari Jumat.
+    final fitrFriday = detectSeasonalState(DateTime(2026, 3, 20));
+    expect(fitrFriday.primary, SeasonalMoment.eidFitr);
+    expect(fitrFriday.isFriday, isTrue);
+    expect(fitrFriday.label, 'Idul Fitri & Jumat');
+    // 29 Mei 2026 = 12 Dzulhijjah 1447 H tabular, hari Jumat.
+    final adhaFriday = detectSeasonalState(DateTime(2026, 5, 29));
+    expect(adhaFriday.primary, SeasonalMoment.eidAdha);
+    expect(adhaFriday.isFriday, isTrue);
+  });
+
+  test('seasonal toggle and preview resolve correctly', () {
     expect(
-      resolveSeasonalMoment(
+      resolveSeasonalState(
         DateTime(2026, 12, 25),
         enabled: false,
         preview: 'auto',
       ),
-      SeasonalMoment.none,
+      SeasonalState.none,
     );
-    expect(
-      resolveSeasonalMoment(
-        DateTime(2026, 12, 22),
-        enabled: true,
-        preview: 'christmas',
-      ),
-      SeasonalMoment.christmas,
+    // Pratinjau Natal pada hari Jumat tetap bertumpuk dengan Jumat.
+    final preview = resolveSeasonalState(
+      DateTime(2026, 12, 25),
+      enabled: true,
+      preview: 'christmas',
     );
+    expect(preview.primary, SeasonalMoment.christmas);
+    expect(preview.isFriday, isTrue);
+    final previewFriday = resolveSeasonalState(
+      DateTime(2026, 12, 22),
+      enabled: true,
+      preview: 'friday',
+    );
+    expect(previewFriday.primary, SeasonalMoment.none);
+    expect(previewFriday.isFriday, isTrue);
+    expect(SeasonalState.none.disableLabel, 'Nonaktifkan Tema Musiman');
   });
 
-  testWidgets('seasonal snow overlay and greeting do not overflow', (
-    tester,
-  ) async {
+  testWidgets('seasonal decorations and snow do not overflow', (tester) async {
     tester.view.physicalSize = const Size(360, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    const state = SeasonalState(
+      primary: SeasonalMoment.christmas,
+      isFriday: true,
+    );
     await tester.pumpWidget(
       MaterialApp(
         theme: quranxTheme(
           const QuranXAppearance(),
           null,
           Brightness.dark,
-          seasonal: SeasonalMoment.christmas,
+          seasonal: state,
         ),
         home: const Scaffold(
           body: Stack(
             children: [
-              Center(child: Text('Selamat Natal')),
-              Positioned.fill(child: SnowfallOverlay(color: Colors.white)),
+              // Dekorasi terintegrasi, tanpa kartu sapaan teks.
+              Align(
+                alignment: Alignment.topRight,
+                child: SeasonalDecorations(state: state, size: 44),
+              ),
+              Positioned.fill(
+                child: SnowfallOverlay(color: Colors.white, active: true),
+              ),
             ],
           ),
         ),
       ),
     );
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Selamat Natal'), findsOneWidget);
+    expect(find.byType(SeasonalDecoration), findsNWidgets(2));
+    expect(find.textContaining('Selamat'), findsNothing);
+    expect(find.textContaining('aktif otomatis'), findsNothing);
+    expect(tester.takeException(), isNull);
+    // Salju nonaktif (tab lain) tidak melempar dan bisa dilepas.
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SnowfallOverlay(color: Colors.white, active: false),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('every seasonal decoration renders at banner size', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Row(
+            children: [
+              SeasonalDecoration(moment: SeasonalMoment.christmas),
+              SeasonalDecoration(moment: SeasonalMoment.ramadan),
+              SeasonalDecoration(moment: SeasonalMoment.eidFitr),
+              SeasonalDecoration(moment: SeasonalMoment.eidAdha),
+              SeasonalDecoration(moment: SeasonalMoment.friday),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(SeasonalDecoration), findsNWidgets(5));
+    expect(tester.takeException(), isNull);
+  });
+
+  test('pasaran jawa dari jangkar terverifikasi', () {
+    // Jangkar: 17 Agustus 1945 = Jumat Legi (Proklamasi).
+    expect(pasaranName(DateTime(1945, 8, 17)), 'Legi');
+    expect(formatDateId(DateTime(1945, 8, 17)), 'Jumat Legi, 17 Agustus 1945');
+    // Contoh terverifikasi: 25 Desember 2026 = Jumat Legi.
+    expect(pasaranName(DateTime(2026, 12, 25)), 'Legi');
+    expect(
+      formatDateId(DateTime(2026, 12, 25)),
+      'Jumat Legi, 25 Desember 2026',
+    );
+    // Siklus berurutan Legi, Pahing, Pon, Wage, Kliwon.
+    expect(pasaranName(DateTime(2026, 12, 26)), 'Pahing');
+    expect(pasaranName(DateTime(2026, 12, 27)), 'Pon');
+    expect(pasaranName(DateTime(2026, 12, 28)), 'Wage');
+    expect(pasaranName(DateTime(2026, 12, 29)), 'Kliwon');
+    expect(pasaranName(DateTime(2026, 12, 30)), 'Legi');
+    // Hijriah tabular app untuk hari yang sama.
+    expect(formatHijriId(DateTime(2026, 12, 25)), '15 Rajab 1448 H');
+  });
+
+  test('libur nasional fallback nyata termasuk natal', () {
+    final holidays = fallbackHolidays(2026);
+    final christmas = holidayOn(holidays, DateTime(2026, 12, 25));
+    expect(christmas?.name, 'Hari Raya Natal');
+    expect(christmas?.isNational, isTrue);
+    expect(
+      holidayOn(holidays, DateTime(2026, 8, 17))?.name,
+      'Hari Kemerdekaan RI',
+    );
+    expect(holidayOn(holidays, DateTime(2026, 12, 22)), isNull);
+    final next = nextHoliday(holidays, DateTime(2026, 12, 22));
+    expect(next?.date, DateTime(2026, 12, 25));
+    // Idul Fitri tabular 1 Syawal 1447 H jatuh di 2026.
+    expect(holidays.any((h) => h.name.contains('Idul Fitri')), isTrue);
+  });
+
+  testWidgets('calendar sheet marks today and lists holidays', (tester) async {
+    tester.view.physicalSize = const Size(360, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: CalendarSheet(initialMonth: DateTime(2026, 12))),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Desember 2026'), findsOneWidget);
+    expect(find.textContaining('Hari ini:'), findsOneWidget);
+    // Pasaran tampil di tiap tanggal, termasuk Legi.
+    expect(find.text('Legi'), findsWidgets);
+    expect(tester.takeException(), isNull);
   });
 }

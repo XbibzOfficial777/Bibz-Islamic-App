@@ -130,20 +130,18 @@ class ErrorDetailsView extends StatelessWidget {
         if (onLogConsumed != null) await onLogConsumed!();
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Full error log disalin dan dihapus.'),
-            ),
+            const SnackBar(content: Text('Log lengkap disalin dan dihapus.')),
           );
         }
       },
       icon: const Icon(Icons.copy),
-      label: const Text('Copy Full Error Log'),
+      label: const Text('Salin log lengkap'),
     ),
     const SizedBox(height: 8),
     OutlinedButton.icon(
       onPressed: () => _reportIssue(context),
       icon: const Icon(Icons.bug_report_outlined),
-      label: const Text('Report Issue'),
+      label: const Text('Laporkan masalah'),
     ),
     if (onRetry != null) ...[
       const SizedBox(height: 8),

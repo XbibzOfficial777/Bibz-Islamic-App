@@ -61,8 +61,11 @@ class BibzApp extends StatefulWidget {
 
 class _BibzAppState extends State<BibzApp> with WidgetsBindingObserver {
   late QuranXAppearance appearance;
-  late SeasonalMoment seasonalMoment;
+  late SeasonalState seasonal;
   Timer? _seasonalTimer;
+  // Cache tema: ColorScheme.fromSeed + ThemeData tidak dibangun
+  // ulang pada setiap rebuild app.
+  final _themeCache = <String, ThemeData>{};
   late final AudioController audio;
   late final NetworkMonitor network;
   late final BackgroundDownloadCoordinator downloads;
@@ -72,14 +75,9 @@ class _BibzAppState extends State<BibzApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     appearance = widget.repository.store.appearance();
-    seasonalMoment = _resolveMoment();
+    seasonal = _resolveSeasonal();
     WidgetsBinding.instance.addObserver(this);
-    // Realtime: tema berganti sendiri saat tanggal berubah selagi
-    // app terbuka, tanpa restart.
-    _seasonalTimer = Timer.periodic(
-      const Duration(minutes: 1),
-      (_) => _refreshMoment(),
-    );
+    _scheduleSeasonalRefresh();
     audio = AudioController();
     network = NetworkMonitor();
     ownsDownloads = widget.downloads == null;
@@ -87,22 +85,47 @@ class _BibzAppState extends State<BibzApp> with WidgetsBindingObserver {
         widget.downloads ?? BackgroundDownloadCoordinator(widget.repository);
   }
 
-  SeasonalMoment _resolveMoment() => resolveSeasonalMoment(
+  SeasonalState _resolveSeasonal() => resolveSeasonalState(
     DateTime.now(),
     enabled: appearance.seasonalThemeEnabled,
     preview: appearance.seasonalPreview,
   );
 
-  void _refreshMoment() {
-    final next = _resolveMoment();
-    if (mounted && next != seasonalMoment) {
-      setState(() => seasonalMoment = next);
+  /// Tema hari ini/musim ini untuk label Pengaturan, tetap terbaca
+  /// walau tema sedang dinonaktifkan user.
+  SeasonalState get _todaySeasonal => resolveSeasonalState(
+    DateTime.now(),
+    enabled: true,
+    preview: appearance.seasonalPreview,
+  );
+
+  /// Realtime tanpa timer berkala: satu timer tepat setelah tengah
+  /// malam berikutnya, lalu dijadwalkan ulang. Berganti sendiri
+  /// saat tanggal berubah selagi app terbuka, tanpa restart dan
+  /// tanpa rebuild berkala.
+  void _scheduleSeasonalRefresh() {
+    _seasonalTimer?.cancel();
+    final now = DateTime.now();
+    final nextMidnight = DateTime(now.year, now.month, now.day + 1);
+    _seasonalTimer = Timer(
+      nextMidnight.difference(now) + const Duration(seconds: 1),
+      () {
+        _refreshSeasonal();
+        _scheduleSeasonalRefresh();
+      },
+    );
+  }
+
+  void _refreshSeasonal() {
+    final next = _resolveSeasonal();
+    if (mounted && next != seasonal) {
+      setState(() => seasonal = next);
     }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refreshMoment();
+    if (state == AppLifecycleState.resumed) _refreshSeasonal();
   }
 
   @override
@@ -120,18 +143,26 @@ class _BibzAppState extends State<BibzApp> with WidgetsBindingObserver {
     if (mounted) {
       setState(() {
         appearance = value;
-        seasonalMoment = _resolveMoment();
+        seasonal = _resolveSeasonal();
       });
     }
   }
 
-  ThemeData _theme(ColorScheme? dynamicScheme, Brightness brightness) =>
-      quranxTheme(
+  ThemeData _theme(ColorScheme? dynamicScheme, Brightness brightness) {
+    final key =
+        '${brightness.name}|${appearance.themePreference.name}|'
+        '${appearance.colorPreset}|${appearance.fontFamily}|'
+        '${seasonal.label}|${dynamicScheme?.primary.toARGB32()}';
+    return _themeCache.putIfAbsent(
+      key,
+      () => quranxTheme(
         appearance,
         dynamicScheme,
         brightness,
-        seasonal: seasonalMoment,
-      );
+        seasonal: seasonal,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => DynamicColorBuilder(
@@ -149,24 +180,12 @@ class _BibzAppState extends State<BibzApp> with WidgetsBindingObserver {
           0.85,
           2.0,
         );
-        final isDark = switch (appearance.themeMode) {
-          ThemeMode.dark => true,
-          ThemeMode.light => false,
-          ThemeMode.system => media.platformBrightness == Brightness.dark,
-        };
+        // Salju TIDAK lagi overlay seluruh app (1.8.9: repaint
+        // layar penuh di semua halaman, terasa berat). Salju kini
+        // hanya di Beranda, lihat HomeScreen.
         return MediaQuery(
           data: media.copyWith(textScaler: TextScaler.linear(scale)),
-          child: Stack(
-            children: [
-              child ?? const SizedBox.shrink(),
-              if (seasonalMoment == SeasonalMoment.christmas)
-                Positioned.fill(
-                  child: SnowfallOverlay(
-                    color: isDark ? Colors.white : const Color(0xff38bdf8),
-                  ),
-                ),
-            ],
-          ),
+          child: child ?? const SizedBox.shrink(),
         );
       },
       home: HomeScreen(
@@ -176,7 +195,8 @@ class _BibzAppState extends State<BibzApp> with WidgetsBindingObserver {
         audio: audio,
         network: network,
         downloads: downloads,
-        seasonalMoment: seasonalMoment,
+        seasonal: seasonal,
+        todaySeasonal: _todaySeasonal,
       ),
     ),
   );
@@ -188,13 +208,13 @@ ThemeData quranxTheme(
   QuranXAppearance appearance,
   ColorScheme? dynamicScheme,
   Brightness brightness, {
-  SeasonalMoment seasonal = SeasonalMoment.none,
+  SeasonalState seasonal = SeasonalState.none,
 }) {
   // Tema musiman mengganti seed aksen; komponen Material 3 dan
   // kontras dari ColorScheme.fromSeed tetap sama amannya.
-  final scheme = seasonal != SeasonalMoment.none
+  final scheme = seasonal.seedColor != null
       ? ColorScheme.fromSeed(
-          seedColor: seasonal.seedColor,
+          seedColor: seasonal.seedColor!,
           brightness: brightness,
         )
       : appearance.useDynamicColor && dynamicScheme != null
@@ -417,11 +437,15 @@ class HomeScreen extends StatefulWidget {
     required this.audio,
     required this.network,
     required this.downloads,
-    this.seasonalMoment = SeasonalMoment.none,
+    this.seasonal = SeasonalState.none,
+    this.todaySeasonal = SeasonalState.none,
   });
   final QuranRepository repository;
   final QuranXAppearance appearance;
-  final SeasonalMoment seasonalMoment;
+  final SeasonalState seasonal;
+
+  /// Tema hari ini untuk label "Nonaktifkan Tema ..." di Pengaturan.
+  final SeasonalState todaySeasonal;
   final Future<void> Function(QuranXAppearance) onAppearanceChanged;
   final AudioController audio;
   final NetworkMonitor network;
@@ -435,6 +459,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Timer? _updateTimer;
   bool _updateDialogOpen = false;
   int tab = 0;
+
+  /// Tab dibangun malas: hanya tab yang pernah dibuka yang ada di
+  /// pohon widget. Sebelumnya keempat tab selalu dibangun dan
+  /// di-layout bersamaan walau tidak terlihat.
+  final _visitedTabs = <int>{0};
   final searchController = TextEditingController();
   List<Map<String, dynamic>> searchResults = [];
   bool searching = false;
@@ -588,6 +617,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       ],
                     ),
                   ),
+                  SeasonalDecorations(state: widget.seasonal, size: 36),
                 ],
               ),
             ),
@@ -658,7 +688,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               context,
               icon: Icons.settings_outlined,
               label: 'Pengaturan',
-              onTap: () => setState(() => tab = 3),
+              onTap: () => setState(() {
+                tab = 3;
+                _visitedTabs.add(3);
+              }),
             ),
             _drawerItem(
               context,
@@ -726,30 +759,32 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               child: Stack(
                 children: [
                   for (var i = 0; i < 4; i++)
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        ignoring: tab != i,
-                        child: ExcludeSemantics(
-                          excluding: tab != i,
-                          child: AnimatedOpacity(
-                            opacity: tab == i ? 1 : 0,
-                            duration: const Duration(milliseconds: 220),
-                            curve: Curves.easeOutCubic,
-                            child: AnimatedSlide(
-                              offset: tab == i
-                                  ? Offset.zero
-                                  : const Offset(0, 0.015),
-                              duration: const Duration(milliseconds: 220),
-                              curve: Curves.easeOutCubic,
-                              child: switch (i) {
-                                0 => _homeTab(context),
-                                1 => _quranTab(context),
-                                2 => _bookmarksTab(context),
-                                _ => _settingsTab(context),
-                              },
+                    if (_visitedTabs.contains(i))
+                      Positioned.fill(
+                        child: Visibility(
+                          visible: tab == i,
+                          maintainState: true,
+                          child: TickerMode(
+                            enabled: tab == i,
+                            child: IgnorePointer(
+                              ignoring: tab != i,
+                              child: ExcludeSemantics(
+                                excluding: tab != i,
+                                child: _tabContent(context, i),
+                              ),
                             ),
                           ),
                         ),
+                      ),
+                  // Salju Natal hanya di Beranda, berhenti total
+                  // saat tab lain aktif.
+                  if (widget.seasonal.snowing)
+                    Positioned.fill(
+                      child: SnowfallOverlay(
+                        active: tab == 0,
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? Colors.white
+                            : const Color(0xff38bdf8),
                       ),
                     ),
                 ],
@@ -761,7 +796,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ),
     bottomNavigationBar: NavigationBar(
       selectedIndex: tab,
-      onDestinationSelected: (value) => setState(() => tab = value),
+      onDestinationSelected: (value) => setState(() {
+        tab = value;
+        _visitedTabs.add(value);
+      }),
       destinations: const [
         NavigationDestination(
           icon: Icon(Icons.home_outlined),
@@ -786,6 +824,33 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ],
     ),
   );
+
+  /// Isi tab dengan fade+geser halus saat tab menjadi aktif.
+  /// Child diteruskan sebagai child TweenAnimationBuilder agar
+  /// tidak dibangun ulang tiap frame animasi.
+  Widget _tabContent(BuildContext context, int i) {
+    final content = switch (i) {
+      0 => _homeTab(context),
+      1 => _quranTab(context),
+      2 => _bookmarksTab(context),
+      _ => _settingsTab(context),
+    };
+    if (tab != i) return content;
+    return TweenAnimationBuilder<double>(
+      key: ValueKey('tab-fade-$i'),
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+      child: content,
+      builder: (context, value, child) => Opacity(
+        opacity: value,
+        child: Transform.translate(
+          offset: Offset(0, (1 - value) * 10),
+          child: child,
+        ),
+      ),
+    );
+  }
 
   Widget _drawerItem(
     BuildContext context, {
@@ -812,6 +877,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       children: [
         _MosqueBanner(
           active: tab == 0,
+          seasonal: widget.seasonal,
+          preferences: widget.repository.store.preferences,
           savedCityName: savedCity?.name,
           onOpenPrayer: () => Navigator.push(
             context,
@@ -821,24 +888,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
           ),
         ),
-        if (widget.seasonalMoment != SeasonalMoment.none) ...[
-          const SizedBox(height: 16),
-          Card(
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                child: Icon(
-                  widget.seasonalMoment.icon,
-                  color: Theme.of(context).colorScheme.onPrimaryContainer,
-                ),
-              ),
-              title: Text(widget.seasonalMoment.greeting),
-              subtitle: Text(
-                'Tema ${widget.seasonalMoment.label} aktif otomatis',
-              ),
-            ),
-          ),
-        ],
         const SizedBox(height: 16),
         if (last != null)
           Card(
@@ -992,6 +1041,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       const SizedBox(height: 16),
       AppearanceSettingsCard(
         appearance: widget.appearance,
+        todaySeasonal: widget.todaySeasonal,
         onChanged: widget.onAppearanceChanged,
       ),
       Card(
@@ -1091,6 +1141,8 @@ class _MosqueBanner extends StatefulWidget {
     this.onOpenPrayer,
     this.savedCityName,
     this.active = true,
+    this.seasonal = SeasonalState.none,
+    this.preferences,
   });
 
   /// Null = banner hanya menampilkan lokasi, tanpa tombol aksi
@@ -1100,6 +1152,15 @@ class _MosqueBanner extends StatefulWidget {
 
   /// False saat tab lain aktif: animasi Lottie berhenti total.
   final bool active;
+
+  /// Dekorasi musiman terintegrasi di banner (topi Natal, bulan
+  /// sabit Ramadan, ketupat Lebaran, kubah Jumat), tanpa kartu
+  /// teks tambahan.
+  final SeasonalState seasonal;
+
+  /// Bila ada, banner menampilkan tanggal lengkap hari ini
+  /// (hari, pasaran, Masehi, Hijriah, catatan libur).
+  final SharedPreferences? preferences;
 
   @override
   State<_MosqueBanner> createState() => _MosqueBannerState();
@@ -1159,13 +1220,25 @@ class _MosqueBannerState extends State<_MosqueBanner>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Jadwal Sholat',
-                  style: textTheme.titleLarge?.copyWith(
-                    color: scheme.onPrimaryContainer,
-                    fontWeight: FontWeight.w800,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Jadwal Sholat',
+                        style: textTheme.titleLarge?.copyWith(
+                          color: scheme.onPrimaryContainer,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    SeasonalDecorations(state: widget.seasonal, size: 44),
+                  ],
                 ),
+                if (widget.preferences != null)
+                  TodayDateLine(
+                    preferences: widget.preferences,
+                    color: scheme.onPrimaryContainer,
+                  ),
               ],
             ),
           ),

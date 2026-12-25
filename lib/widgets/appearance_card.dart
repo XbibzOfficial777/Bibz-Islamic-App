@@ -5,8 +5,12 @@ class AppearanceSettingsCard extends StatelessWidget {
     super.key,
     required this.appearance,
     required this.onChanged,
+    this.todaySeasonal = SeasonalState.none,
   });
   final QuranXAppearance appearance;
+
+  /// Tema hari ini/musim ini untuk label toggle nonaktifkan.
+  final SeasonalState todaySeasonal;
   final Future<void> Function(QuranXAppearance) onChanged;
 
   /// Label selalu di atas field dengan jarak tetap; label melayang di
@@ -111,28 +115,30 @@ class AppearanceSettingsCard extends StatelessWidget {
             },
           ),
           const SizedBox(height: 16),
-          Text(
-            'Ukuran teks: ${(appearance.textScale * 100).round()}%',
-            style: Theme.of(context).textTheme.labelLarge,
-          ),
-          Slider(
+          // Slider lokal: geseran hanya mengubah label di kartu
+          // ini; app dibangun ulang sekali saat geseran selesai,
+          // bukan tiap tick (sebelumnya tiap tick menyimpan 9
+          // preferensi + rebuild tema dan semua tab).
+          _TextScaleSlider(
             value: appearance.textScale,
-            min: 0.85,
-            max: 1.45,
-            divisions: 12,
-            label: '${(appearance.textScale * 100).round()}%',
             onChanged: (value) =>
                 onChanged(appearance.copyWith(textScale: value)),
           ),
+          // Toggle persis konsep user: label menyebut tema yang
+          // sedang aktif hari ini/musim ini. Switch menyala =
+          // tema dinonaktifkan (tampilan biasa); matikan switch
+          // untuk menghidupkan lagi secara realtime.
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Tema musiman otomatis'),
-            subtitle: const Text(
-              'Jumat, Ramadan, Idul Fitri, Idul Adha, dan Natal bersalju',
+            title: Text(todaySeasonal.disableLabel),
+            subtitle: Text(
+              appearance.seasonalThemeEnabled
+                  ? 'Tema ${todaySeasonal.label} sedang aktif'
+                  : 'Tema dimatikan, tampilan biasa',
             ),
-            value: appearance.seasonalThemeEnabled,
-            onChanged: (value) =>
-                onChanged(appearance.copyWith(seasonalThemeEnabled: value)),
+            value: !appearance.seasonalThemeEnabled,
+            onChanged: (disabled) =>
+                onChanged(appearance.copyWith(seasonalThemeEnabled: !disabled)),
           ),
           if (appearance.seasonalThemeEnabled) ...[
             const SizedBox(height: 8),
@@ -187,4 +193,44 @@ class AppearanceSettingsCard extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Slider ukuran teks dengan state lokal selama digeser.
+class _TextScaleSlider extends StatefulWidget {
+  const _TextScaleSlider({required this.value, required this.onChanged});
+  final double value;
+  final ValueChanged<double> onChanged;
+
+  @override
+  State<_TextScaleSlider> createState() => _TextScaleSliderState();
+}
+
+class _TextScaleSliderState extends State<_TextScaleSlider> {
+  double? _dragging;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = _dragging ?? widget.value;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Ukuran teks: ${(value * 100).round()}%',
+          style: Theme.of(context).textTheme.labelLarge,
+        ),
+        Slider(
+          value: value,
+          min: 0.85,
+          max: 1.45,
+          divisions: 12,
+          label: '${(value * 100).round()}%',
+          onChanged: (next) => setState(() => _dragging = next),
+          onChangeEnd: (next) {
+            setState(() => _dragging = null);
+            widget.onChanged(next);
+          },
+        ),
+      ],
+    );
+  }
 }

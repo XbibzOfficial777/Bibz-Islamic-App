@@ -551,7 +551,10 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
             children: [
               // Tanpa tombol: aksi lokasi ada tepat di bawahnya,
               // tidak ada tombol duplikat yang membingungkan.
-              _MosqueBanner(savedCityName: selectedCity?.name),
+              _MosqueBanner(
+                savedCityName: selectedCity?.name,
+                preferences: widget.repository.store.preferences,
+              ),
               const SizedBox(height: 20),
               Text('Lokasi', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 8),
