@@ -153,9 +153,8 @@ String _unescapeHtml(String text) => text
 String? parseReleaseAtomNotes(String atom, String tag) {
   for (final entry in atom.split('<entry>')) {
     if (!entry.contains('/releases/tag/$tag')) continue;
-    final content = RegExp(
-      r'<content type="html">([\s\S]*?)</content>',
-    ).firstMatch(entry);
+    final content = RegExp(r'<content type="html">([\s\S]*?)</content>')
+        .firstMatch(entry);
     if (content == null) return null;
     var html = _unescapeHtml(content.group(1)!);
     html = html
