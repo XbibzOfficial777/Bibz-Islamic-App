@@ -192,29 +192,51 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     steps:
+      - name: Checkout release notes
+        uses: actions/checkout@v5
+
       - name: Download APK artifacts
         uses: actions/download-artifact@v8
         with:
           name: quranx-apks-${{ github.sha }}
           path: dist
 
+      # Body Release diawali changelog format user dari repo
+      # (docs/release-notes/<tag>.md: QuranX {versi} / • Fixed /
+      # Add New Features), supaya sheet update di app langsung
+      # menampilkan apa yang di-fix dan fitur baru sejak publish,
+      # bukan body generik yang baru ditempel manual belakangan.
+      # generate_release_notes dimatikan: "What's Changed"
+      # otomatis GitHub tidak boleh mengacaukan changelog.
+      - name: Compose release body
+        shell: bash
+        run: |
+          set -euo pipefail
+          notes="docs/release-notes/${{ github.ref_name }}.md"
+          if [ -f "$notes" ]; then
+            cat "$notes" > release-body.md
+          else
+            printf 'QuranX %s\n' "${{ github.ref_name }}" > release-body.md
+          fi
+          cat >> release-body.md <<'EOF'
+
+          Unduhan
+          - arm64 — HP modern (kebanyakan perangkat)
+          - armv7 — HP 32-bit lama
+          - x86_64 — emulator
+          - universal — semua arsitektur dalam satu berkas
+
+          Verifikasi berkas dengan `SHA256SUMS.txt`.
+          EOF
+          cat release-body.md
+
       - name: Publish release assets
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}
           name: QuranX ${{ github.ref_name }}
-          generate_release_notes: true
-          body: |
-            ## QuranX ${{ github.ref_name }}
-
-            ### Unduhan
-
-            - **arm64** — HP modern (kebanyakan perangkat)
-            - **armv7** — HP 32-bit lama
-            - **x86_64** — emulator
-            - **universal** — semua arsitektur dalam satu berkas
-
-            Verifikasi berkas dengan `SHA256SUMS.txt`.
+          generate_release_notes: false
+          body_path: release-body.md
           files: |
             dist/quranx-armv7-release.apk
             dist/quranx-arm64-release.apk

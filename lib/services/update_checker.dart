@@ -5,7 +5,7 @@ part of '../main.dart';
 /// fallback bila versi terpasang dari Android tidak terbaca.
 /// Bug 1.8.7: konstanta ini tertinggal di 1.8.6 sehingga app yang
 /// sudah 1.8.7 terus ditawari update 1.8.7 dan cleanup APK tidak jalan.
-const appVersion = '1.8.20';
+const appVersion = '1.8.21';
 const _updateRepo = 'XbibzOfficial777/QuranX';
 
 const _updaterChannel = MethodChannel('quranx/updater');
@@ -145,6 +145,31 @@ String _unescapeHtml(String text) => text
     .replaceAll('&apos;', "'")
     .replaceAll('&amp;', '&');
 
+/// Changelog yang ditampilkan di sheet update: hanya bagian
+/// QuranX {versi} / • Fixed / Add New Features beserta itemnya.
+/// Bagian ekor body Release ("Unduhan", "Verifikasi berkas",
+/// "What's Changed" otomatis GitHub) dipotong — user membaca
+/// apa yang di-fix dan fitur baru di dalam app, bukan daftar
+/// unduhan dan bukan disuruh mondar-mandir ke GitHub.
+/// Bug 1.8.20: sheet menampilkan ekor body itu karena body
+/// Release dari workflow memang generik dan changelog format
+/// user baru ditempel manual setelah publish.
+String cleanReleaseNotes(String raw) {
+  final kept = <String>[];
+  for (final line in raw.split('\n')) {
+    final trimmed = line.trim();
+    final heading = trimmed.replaceFirst(RegExp(r'^#{1,6}\s*'), '');
+    if (RegExp(
+      r"^(Unduhan|What's Changed|Full Changelog|Verifikasi berkas)\b",
+      caseSensitive: false,
+    ).hasMatch(heading)) {
+      break;
+    }
+    kept.add(line.trimRight());
+  }
+  return kept.join('\n').trim();
+}
+
 /// Changelog asli dari feed Atom Release GitHub untuk [tag],
 /// diubah dari HTML menjadi Markdown sederhana. Jalur fallback
 /// redirect tidak punya body Release; feed ini tidak kena rate
@@ -167,7 +192,7 @@ String? parseReleaseAtomNotes(String atom, String tag) {
       for (final line in html.split('\n'))
         if (line.trim().isNotEmpty) line.trim(),
     ];
-    final notes = lines.join('\n').trim();
+    final notes = cleanReleaseNotes(lines.join('\n'));
     return notes.isEmpty ? null : notes;
   }
   return null;
@@ -795,7 +820,7 @@ class UpdateChecker {
       releaseUrl:
           body['html_url'] as String? ??
           'https://github.com/$_updateRepo/releases',
-      notes: (body['body'] as String? ?? '').trim(),
+      notes: cleanReleaseNotes(body['body'] as String? ?? ''),
       assets: [
         for (final item in (body['assets'] as List? ?? const []))
           UpdateAsset.fromJson(Map<String, dynamic>.from(item as Map)),

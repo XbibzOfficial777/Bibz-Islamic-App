@@ -1783,6 +1783,54 @@ void storageTests() {
     expect(apiCalls, 1);
   });
 
+  test('updater: changelog sheet tanpa ekor body Release', () {
+    // Fixture body Release v1.8.20 asli, termasuk ekor Unduhan +
+    // What's Changed otomatis GitHub seperti screenshot user:
+    // sheet dulu menampilkan ekor itu, bukan daftar Fixed.
+    final body = [
+      'QuranX 1.8.20',
+      '',
+      '• Fixed',
+      '- Sheet update sekarang menampilkan changelog sebenarnya di dalam app: apa yang di-fix dan fitur baru, bisa di-scroll, tidak lagi menyuruh user membuka halaman GitHub Release',
+      '- Ukuran APK di sheet update menampilkan ukuran sebenarnya, tidak lagi 0.0 MB',
+      '',
+      'Unduhan',
+      '- arm64 — HP modern (kebanyakan perangkat)',
+      '- armv7 — HP 32-bit lama',
+      '- x86_64 — emulator',
+      '- universal — semua arsitektur dalam satu berkas',
+      '',
+      'Verifikasi berkas dengan `SHA256SUMS.txt`.',
+      '',
+      '## What\'s Changed',
+      '* QuranX 1.8.20: changelog asli di sheet update by @XbibzOfficial777 in https://github.com/XbibzOfficial777/QuranX/pull/19',
+    ].join('\n');
+    final notes = cleanReleaseNotes(body);
+    expect(notes, contains('QuranX 1.8.20'));
+    expect(notes, contains('• Fixed'));
+    expect(notes, contains('- Sheet update sekarang menampilkan'));
+    expect(notes, contains('- Ukuran APK di sheet update'));
+    expect(notes, isNot(contains('Unduhan')));
+    expect(notes, isNot(contains("What's Changed")));
+    expect(notes, isNot(contains('SHA256SUMS')));
+    // Jalur Atom dipotong dengan aturan yang sama.
+    final atomNotes = parseReleaseAtomNotes(
+      '<feed><entry><link href="https://github.com/'
+          'XbibzOfficial777/QuranX/releases/tag/v1.8.20"/>'
+          '<content type="html">&lt;p&gt;QuranX 1.8.20&lt;/p&gt;'
+          '&lt;p&gt;• Fixed&lt;/p&gt;&lt;ul&gt;'
+          '&lt;li&gt;Ukuran APK sebenarnya&lt;/li&gt;&lt;/ul&gt;'
+          '&lt;p&gt;Unduhan&lt;/p&gt;&lt;ul&gt;'
+          '&lt;li&gt;arm64&lt;/li&gt;&lt;/ul&gt;'
+          '&lt;p&gt;What\'s Changed&lt;/p&gt;'
+          '</content></entry></feed>',
+      'v1.8.20',
+    );
+    expect(atomNotes, contains('- Ukuran APK sebenarnya'));
+    expect(atomNotes, isNot(contains('Unduhan')));
+    expect(atomNotes, isNot(contains("What's Changed")));
+  });
+
   test('updater: 304 tanpa body cache diulang tanpa syarat', () async {
     SharedPreferences.setMockInitialValues({
       'update_release_cache_v2': r'{"etag":"\"e1\"","body":null}',
