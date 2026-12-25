@@ -1615,7 +1615,7 @@ void storageTests() {
 
   test('updater: 304 tanpa body cache diulang tanpa syarat', () async {
     SharedPreferences.setMockInitialValues({
-      'update_release_cache_v2': '{"etag":"\"e1\"","body":null}',
+      'update_release_cache_v2': r'{"etag":"\"e1\"","body":null}',
     });
     final preferences = await SharedPreferences.getInstance();
     final client = http_testing.MockClient((request) async {
