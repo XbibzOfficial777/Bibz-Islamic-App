@@ -5,7 +5,7 @@ part of '../main.dart';
 /// fallback bila versi terpasang dari Android tidak terbaca.
 /// Bug 1.8.7: konstanta ini tertinggal di 1.8.6 sehingga app yang
 /// sudah 1.8.7 terus ditawari update 1.8.7 dan cleanup APK tidak jalan.
-const appVersion = '1.8.13';
+const appVersion = '1.8.14';
 const _updateRepo = 'XbibzOfficial777/QuranX';
 
 const _updaterChannel = MethodChannel('quranx/updater');
@@ -590,7 +590,11 @@ class UpdateChecker {
   final Future<String> Function() _installedVersionProvider;
   final SharedPreferences? preferences;
   final DateTime Function() _now;
-  String? _lastNotifiedVersion;
+  String? _lastOfferedVersion;
+  DateTime? _lastOfferedAt;
+
+  static const _etagKey = 'update_release_etag_v1';
+  static const _cachedBodyKey = 'update_release_body_v1';
 
   static const _snoozedVersionKey = 'update_snoozed_version';
   static const _snoozedAtKey = 'update_snoozed_at_ms';
@@ -598,7 +602,6 @@ class UpdateChecker {
   /// User menekan "Nanti": jangan ganggu lagi untuk versi yang sama
   /// selama 24 jam (cek berkala/resume tidak memunculkan sheet lagi).
   Future<void> snooze(String version) async {
-    _lastNotifiedVersion = 'v$version';
     await preferences?.setString(_snoozedVersionKey, version);
     await preferences?.setInt(_snoozedAtKey, _now().millisecondsSinceEpoch);
   }
@@ -614,25 +617,57 @@ class UpdateChecker {
 
   Future<AppUpdate?> check({bool force = false}) async {
     try {
+      // Conditional request ETag: cek berkala 2 menit tetap
+      // ringan, jawaban 304 memakai body cache dan tidak
+      // menghabiskan kuota API GitHub.
+      final etag = preferences?.getString(_etagKey);
       final response = await _client
           .get(
             Uri.parse(
               'https://api.github.com/repos/$_updateRepo/releases/latest',
             ),
-            headers: const {'accept': 'application/vnd.github+json'},
+            headers: {
+              'accept': 'application/vnd.github+json',
+              if (etag != null && etag.isNotEmpty) 'if-none-match': etag,
+            },
           )
           .timeout(const Duration(seconds: 15));
-      if (response.statusCode != 200) return null;
-      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      final String rawBody;
+      if (response.statusCode == 304) {
+        final cached = preferences?.getString(_cachedBodyKey);
+        if (cached == null || cached.isEmpty) return null;
+        rawBody = cached;
+      } else if (response.statusCode == 200) {
+        rawBody = response.body;
+        final newEtag = response.headers['etag'];
+        if (newEtag != null && newEtag.isNotEmpty) {
+          await preferences?.setString(_etagKey, newEtag);
+          await preferences?.setString(_cachedBodyKey, rawBody);
+        }
+      } else {
+        return null;
+      }
+      final body = jsonDecode(rawBody) as Map<String, dynamic>;
       final tag = (body['tag_name'] as String? ?? '').trim();
       if (tag.isEmpty) return null;
       final installed = await _installedVersionProvider();
       // Sudah di versi terbaru (atau lebih baru): tidak ditawari lagi.
       if (compareVersions(tag, installed) <= 0) return null;
       final version = tag.replaceFirst(RegExp(r'^v'), '');
-      if (!force && _lastNotifiedVersion == tag) return null;
+      // Snooze "Nanti" hanya menahan versi yang di-snooze;
+      // versi yang lebih baru tetap muncul.
       if (!force && _isSnoozed(version)) return null;
-      _lastNotifiedVersion = tag;
+      // Sheet yang ditutup tanpa "Nanti" tidak mengunci sesi:
+      // versi sama ditawari lagi setelah 30 menit, versi lebih
+      // baru langsung muncul.
+      if (!force &&
+          _lastOfferedVersion == version &&
+          _lastOfferedAt != null &&
+          _now().difference(_lastOfferedAt!) < const Duration(minutes: 30)) {
+        return null;
+      }
+      _lastOfferedVersion = version;
+      _lastOfferedAt = _now();
       return AppUpdate(
         version: version,
         releaseUrl:

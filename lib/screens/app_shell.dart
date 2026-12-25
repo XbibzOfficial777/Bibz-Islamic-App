@@ -518,13 +518,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       preferences: widget.repository.store.preferences,
     );
     WidgetsBinding.instance.addObserver(this);
-    // Trigger update sinkron: cek saat app terbuka, berkala tiap
-    // 15 menit, dan setiap kembali ke foreground — tanpa perlu
-    // tutup-buka aplikasi.
+    // Trigger update realtime: cek saat app terbuka, berkala
+    // tiap 2 menit (conditional ETag, ringan), dan setiap
+    // kembali ke foreground — tanpa perlu tutup-buka aplikasi.
+    // Interval 15 menit lama membuat rilis yang baru terbit
+    // terasa tidak ke-trigger.
     unawaited(_cleanupDownloadedUpdates());
     unawaited(_checkForUpdate());
     _updateTimer = Timer.periodic(
-      const Duration(minutes: 15),
+      const Duration(minutes: 2),
       (_) => unawaited(_checkForUpdate()),
     );
   }
