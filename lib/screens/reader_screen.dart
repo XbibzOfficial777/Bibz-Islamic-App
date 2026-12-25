@@ -813,22 +813,28 @@ class _MushafViewState extends State<_MushafView> {
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
               child: Row(
                 children: [
-                  Text(
-                    '${juz == null ? '' : 'Juz $juz • '}'
-                    'Halaman ${index + 1}/${_pages.length}',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
+                  Expanded(
+                    child: Text(
+                      '${juz == null ? '' : 'Juz $juz • '}'
+                      'Halaman ${index + 1}/${_pages.length}',
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
-                  const Spacer(),
-                  Text(
-                    widget.surah.nameArabic,
-                    textDirection: TextDirection.rtl,
-                    style: TextStyle(
-                      fontFamily: arabicFontFamily,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: scheme.onSurface,
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: Text(
+                      widget.surah.nameArabic,
+                      textDirection: TextDirection.rtl,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: arabicFontFamily,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: scheme.onSurface,
+                      ),
                     ),
                   ),
                 ],

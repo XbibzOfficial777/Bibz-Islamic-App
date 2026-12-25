@@ -1181,7 +1181,7 @@ void storageTests() {
     );
     expect(hatTransform().transform, Matrix4.identity());
     await tester.tap(find.byKey(const ValueKey('santa-hat')));
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 120));
     // Di tengah ayunan transform berubah (rotasi/skala spring).
     expect(hatTransform().transform, isNot(Matrix4.identity()));
     await tester.pumpAndSettle();
@@ -1481,14 +1481,9 @@ void storageTests() {
     await tester.pumpAndSettle();
     // Ketuk ayat di halaman mushaf membuka sheet detail.
     expect(find.textContaining('Halaman 1/'), findsWidgets);
-    await tester.tap(
-      find
-          .descendant(
-            of: find.byType(PageTurnView),
-            matching: find.byType(InkWell),
-          )
-          .first,
-    );
+    // Ayat panjang: pusat InkWell jauh di bawah layar, ketuk
+    // titik yang terlihat di halaman mushaf.
+    await tester.tapAt(const Offset(180, 320));
     await tester.pumpAndSettle();
     expect(find.text('QS. 1:1'), findsOneWidget);
     // Tombol aksi terlihat tanpa scroll, di dalam layar 360x640.
