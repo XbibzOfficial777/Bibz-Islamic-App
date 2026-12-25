@@ -158,6 +158,7 @@ object AdhanAlarmScheduler {
             .setChronometerCountDown(true)
             .setContentIntent(pendingIntent)
             .build()
+        return notification
     }
 
     fun cancel(context: Context) {
