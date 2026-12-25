@@ -170,6 +170,10 @@ class _BibzAppState extends State<BibzApp> with WidgetsBindingObserver {
       title: 'QuranX',
       debugShowCheckedModeBanner: false,
       themeMode: appearance.themeMode,
+      // Ganti tema musiman/terang-gelap bertransisi halus, tidak
+      // berganti sekejap.
+      themeAnimationDuration: const Duration(milliseconds: 350),
+      themeAnimationCurve: Curves.easeOutCubic,
       theme: _theme(lightDynamic, Brightness.light),
       darkTheme: _theme(darkDynamic, Brightness.dark),
       builder: (context, child) {
@@ -180,12 +184,28 @@ class _BibzAppState extends State<BibzApp> with WidgetsBindingObserver {
           0.85,
           2.0,
         );
-        // Salju TIDAK lagi overlay seluruh app (1.8.9: repaint
-        // layar penuh di semua halaman, terasa berat). Salju kini
-        // hanya di Beranda, lihat HomeScreen.
+        final dark =
+            appearance.themeMode == ThemeMode.dark ||
+            (appearance.themeMode == ThemeMode.system &&
+                media.platformBrightness == Brightness.dark);
         return MediaQuery(
           data: media.copyWith(textScaler: TextScaler.linear(scale)),
-          child: child ?? const SizedBox.shrink(),
+          // Salju Natal di semua halaman: overlay di atas Navigator
+          // (tab, halaman turunan, drawer, dialog semua kebagian),
+          // tapi ringan: 28 keping, repaint ~30 fps, hanya
+          // CustomPaint-nya sendiri yang repaint. Lihat
+          // SnowfallOverlay. Berhenti saat background/reduce-motion.
+          child: Stack(
+            children: [
+              child ?? const SizedBox.shrink(),
+              if (seasonal.snowing)
+                Positioned.fill(
+                  child: SnowfallOverlay(
+                    color: dark ? Colors.white : const Color(0xff38bdf8),
+                  ),
+                ),
+            ],
+          ),
         );
       },
       home: HomeScreen(
@@ -459,11 +479,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Timer? _updateTimer;
   bool _updateDialogOpen = false;
   int tab = 0;
+  int _previousTab = 0;
 
   /// Tab dibangun malas: hanya tab yang pernah dibuka yang ada di
   /// pohon widget. Sebelumnya keempat tab selalu dibangun dan
   /// di-layout bersamaan walau tidak terlihat.
   final _visitedTabs = <int>{0};
+
+  /// Cache widget tab Quran/Bookmark/Pengaturan: tanpa ini, tiap
+  /// rebuild HomeScreen (ketik pencarian, ganti tab, jaringan)
+  /// membangun ulang semua tab yang pernah dibuka. Widget yang
+  /// identik dilewati Flutter; tema tetap memperbarui lewat
+  /// dependensi Theme. Dibuang saat penampilan/tema berubah dan
+  /// setelah kembali dari reader (bookmark/terakhir dibaca).
+  final _tabCache = <int, Widget>{};
+  Brightness? _tabCacheBrightness;
   final searchController = TextEditingController();
   List<Map<String, dynamic>> searchResults = [];
   bool searching = false;
@@ -524,6 +554,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (result == 'later') await _updateChecker.snooze(update.version);
     } finally {
       _updateDialogOpen = false;
+    }
+  }
+
+  @override
+  void didUpdateWidget(HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.appearance != widget.appearance ||
+        oldWidget.seasonal != widget.seasonal ||
+        oldWidget.todaySeasonal != widget.todaySeasonal) {
+      _tabCache.clear();
     }
   }
 
@@ -688,10 +728,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               context,
               icon: Icons.settings_outlined,
               label: 'Pengaturan',
-              onTap: () => setState(() {
-                tab = 3;
-                _visitedTabs.add(3);
-              }),
+              onTap: () => _selectTab(3),
             ),
             _drawerItem(
               context,
@@ -738,19 +775,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       children: [
         ListenableBuilder(
           listenable: widget.network,
-          builder: (context, child) => widget.network.online
-              ? const SizedBox.shrink()
-              : Container(
-                  width: double.infinity,
-                  color: Theme.of(context).colorScheme.errorContainer,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
+          builder: (context, child) => AnimatedSize(
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: widget.network.online
+                ? const SizedBox(width: double.infinity)
+                : Container(
+                    width: double.infinity,
+                    color: Theme.of(context).colorScheme.errorContainer,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: const Text(
+                      'Offline. Hanya data yang sudah diunduh yang tersedia.',
+                    ),
                   ),
-                  child: const Text(
-                    'Offline. Hanya data yang sudah diunduh yang tersedia.',
-                  ),
-                ),
+          ),
         ),
         Expanded(
           child: Center(
@@ -776,17 +818,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           ),
                         ),
                       ),
-                  // Salju Natal hanya di Beranda, berhenti total
-                  // saat tab lain aktif.
-                  if (widget.seasonal.snowing)
-                    Positioned.fill(
-                      child: SnowfallOverlay(
-                        active: tab == 0,
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? Colors.white
-                            : const Color(0xff38bdf8),
-                      ),
-                    ),
                 ],
               ),
             ),
@@ -796,10 +827,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ),
     bottomNavigationBar: NavigationBar(
       selectedIndex: tab,
-      onDestinationSelected: (value) => setState(() {
-        tab = value;
-        _visitedTabs.add(value);
-      }),
+      onDestinationSelected: _selectTab,
       destinations: const [
         NavigationDestination(
           icon: Icon(Icons.home_outlined),
@@ -825,16 +853,35 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ),
   );
 
+  void _selectTab(int value) => setState(() {
+    _previousTab = tab;
+    tab = value;
+    _visitedTabs.add(value);
+  });
+
   /// Isi tab dengan fade+geser halus saat tab menjadi aktif.
   /// Child diteruskan sebagai child TweenAnimationBuilder agar
   /// tidak dibangun ulang tiap frame animasi.
   Widget _tabContent(BuildContext context, int i) {
-    final content = switch (i) {
-      0 => _homeTab(context),
-      1 => _quranTab(context),
-      2 => _bookmarksTab(context),
-      _ => _settingsTab(context),
-    };
+    // Warna tab cache ditangkap dari tema saat dibangun; terang/
+    // gelap sistem berubah harus membuang cache agar tidak basi.
+    final brightness = Theme.of(context).brightness;
+    if (_tabCacheBrightness != brightness) {
+      _tabCacheBrightness = brightness;
+      _tabCache.clear();
+    }
+    // Beranda tidak di-cache (pencarian/terakhir dibaca berubah);
+    // tab lain memakai widget identik dari cache.
+    final content = i == 0
+        ? _homeTab(context)
+        : _tabCache.putIfAbsent(
+            i,
+            () => switch (i) {
+              1 => _quranTab(context),
+              2 => _bookmarksTab(context),
+              _ => _settingsTab(context),
+            },
+          );
     if (tab != i) return content;
     return TweenAnimationBuilder<double>(
       key: ValueKey('tab-fade-$i'),
@@ -845,7 +892,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       builder: (context, value, child) => Opacity(
         opacity: value,
         child: Transform.translate(
-          offset: Offset(0, (1 - value) * 10),
+          // Geser dari arah tab asal: ke kanan masuk dari kanan,
+          // ke kiri masuk dari kiri, plus naik sedikit.
+          offset: Offset(
+            (i - _previousTab).sign * (1 - value) * 18,
+            (1 - value) * 8,
+          ),
           child: child,
         ),
       ),
@@ -875,16 +927,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        _MosqueBanner(
-          active: tab == 0,
-          seasonal: widget.seasonal,
-          preferences: widget.repository.store.preferences,
-          savedCityName: savedCity?.name,
-          onOpenPrayer: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) =>
-                  PrayerSettingsScreen(repository: widget.repository),
+        _Entrance(
+          child: _MosqueBanner(
+            active: tab == 0,
+            seasonal: widget.seasonal,
+            preferences: widget.repository.store.preferences,
+            savedCityName: savedCity?.name,
+            onOpenPrayer: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) =>
+                    PrayerSettingsScreen(repository: widget.repository),
+              ),
             ),
           ),
         ),
@@ -944,14 +998,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         const SizedBox(height: 24),
         Text('Surah pilihan', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
-        ...surahCatalog.take(5).map((surah) => _surahTile(context, surah)),
+        ...surahCatalog
+            .take(5)
+            .map((surah) => _surahTile(context, surah, entrance: true)),
       ],
     );
   }
 
   Widget _quranTab(BuildContext context) => ListView.builder(
     padding: const EdgeInsets.all(12),
-    scrollCacheExtent: const ScrollCacheExtent.pixels(600),
+    scrollCacheExtent: const ScrollCacheExtent.pixels(400),
     itemCount: surahCatalog.length + 1,
     itemBuilder: (context, index) {
       if (index == 0) {
@@ -963,24 +1019,32 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         );
       }
-      return _surahTile(context, surahCatalog[index - 1]);
+      return _surahTile(context, surahCatalog[index - 1], entrance: index <= 8);
     },
   );
 
-  Widget _surahTile(BuildContext context, SurahSummary summary) => Card(
-    margin: const EdgeInsets.only(bottom: 8),
-    child: ListTile(
-      leading: CircleAvatar(
-        backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
-        child: Text('${summary.number}'),
+  Widget _surahTile(
+    BuildContext context,
+    SurahSummary summary, {
+    bool entrance = false,
+  }) => _Entrance(
+    enabled: entrance,
+    index: summary.number % 7,
+    child: Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+          child: Text('${summary.number}'),
+        ),
+        title: Text(
+          summary.name,
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        subtitle: Text('${summary.ayahCount} ayat'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => _openSurah(context, summary.number, 1),
       ),
-      title: Text(
-        summary.name,
-        style: const TextStyle(fontWeight: FontWeight.w700),
-      ),
-      subtitle: Text('${summary.ayahCount} ayat'),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: () => _openSurah(context, summary.number, 1),
     ),
   );
 
@@ -1129,7 +1193,45 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ),
       ),
     );
+    _tabCache.remove(2);
     if (mounted) setState(() {});
+  }
+}
+
+/// Animasi masuk ringan untuk kartu/baris list: fade + naik
+/// sedikit, hanya opacity/transform, sekali jalan. Hormati
+/// reduce-motion. Dipakai agar tidak ada elemen yang muncul
+/// sekejap/kaku.
+class _Entrance extends StatelessWidget {
+  const _Entrance({required this.child, this.index = 0, this.enabled = true});
+  final Widget child;
+
+  /// Mati untuk item list jauh di bawah: menganimasikan tiap item
+  /// yang baru dibangun saat scroll hanya menambah layer
+  /// compositing dan bikin scroll berat.
+  final bool enabled;
+
+  /// Urutan dalam daftar: jeda bertingkat kecil, dibatasi agar
+  /// item jauh di bawah tidak menunggu lama.
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!enabled || MediaQuery.disableAnimationsOf(context)) return child;
+    final delay = (index.clamp(0, 6)) * 0.06;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 320),
+      curve: Interval(delay, 1, curve: Curves.easeOutCubic),
+      child: child,
+      builder: (context, value, child) => Opacity(
+        opacity: value,
+        child: Transform.translate(
+          offset: Offset(0, (1 - value) * 10),
+          child: child,
+        ),
+      ),
+    );
   }
 }
 

@@ -58,7 +58,10 @@ class BackgroundDownloadCoordinator extends ChangeNotifier {
 
   String _key(String type, int number) => '$type:$number';
 
-  bool hasSurah(int number) => repository.store.readSurah(number) != null;
+  // Cukup cek keberadaan kunci: readSurah mem-parse JSON surah
+  // penuh, dan ini dipanggil per item list per rebuild.
+  bool hasSurah(int number) =>
+      repository.store.preferences.containsKey('surah_$number');
 
   File? audioFile(int number) {
     final path = repository.store.preferences.getString('audio_path_$number');
@@ -282,7 +285,10 @@ class DownloadManager extends ChangeNotifier {
     return directory;
   }
 
-  bool hasSurah(int number) => repository.store.readSurah(number) != null;
+  // Cukup cek keberadaan kunci: readSurah mem-parse JSON surah
+  // penuh, dan ini dipanggil per item list per rebuild.
+  bool hasSurah(int number) =>
+      repository.store.preferences.containsKey('surah_$number');
 
   File? audioFile(int number) {
     final path = repository.store.preferences.getString('audio_path_$number');

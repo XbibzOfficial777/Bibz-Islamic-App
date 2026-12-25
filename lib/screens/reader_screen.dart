@@ -150,7 +150,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       appBar: AppBar(title: Text(data.nameLatin)),
       body: ListView.builder(
         controller: scrollController,
-        scrollCacheExtent: const ScrollCacheExtent.pixels(800),
+        scrollCacheExtent: const ScrollCacheExtent.pixels(400),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         itemCount: data.ayahs.length + 1,
         itemBuilder: (context, index) {

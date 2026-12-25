@@ -346,6 +346,10 @@ class CalendarSheet extends StatefulWidget {
 
 class _CalendarSheetState extends State<CalendarSheet> {
   late DateTime _month;
+
+  /// Arah perpindahan bulan terakhir untuk animasi geser:
+  /// 1 = bulan berikutnya, -1 = bulan sebelumnya.
+  int _direction = 1;
   List<HolidayEntry> _holidays = const [];
 
   @override
@@ -364,7 +368,10 @@ class _CalendarSheetState extends State<CalendarSheet> {
   }
 
   void _moveMonth(int delta) {
-    setState(() => _month = DateTime(_month.year, _month.month + delta));
+    setState(() {
+      _direction = delta.sign;
+      _month = DateTime(_month.year, _month.month + delta);
+    });
     unawaited(_load());
   }
 
@@ -390,10 +397,30 @@ class _CalendarSheetState extends State<CalendarSheet> {
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    '${monthNameId(_month.month)} ${_month.year}',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
+                  child: AnimatedSwitcher(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 280),
+                    transitionBuilder: (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(
+                        position: Tween<Offset>(
+                          begin: Offset(0.12 * _direction, 0),
+                          end: Offset.zero,
+                        ).animate(animation),
+                        child: child,
+                      ),
+                    ),
+                    layoutBuilder: (current, previous) => Stack(
+                      alignment: Alignment.centerLeft,
+                      children: [...previous, ?current],
+                    ),
+                    child: Text(
+                      '${monthNameId(_month.month)} ${_month.year}',
+                      key: ValueKey(_month),
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                 ),
@@ -416,101 +443,157 @@ class _CalendarSheetState extends State<CalendarSheet> {
               ),
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                for (final name in const [
-                  'Sen',
-                  'Sel',
-                  'Rab',
-                  'Kam',
-                  'Jum',
-                  'Sab',
-                  'Min',
-                ])
-                  Expanded(
-                    child: Text(
-                      name,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w700,
+            GestureDetector(
+              // Geser kiri/kanan untuk ganti bulan, searah animasinya.
+              onHorizontalDragEnd: (details) {
+                final velocity = details.primaryVelocity ?? 0;
+                if (velocity < -250) {
+                  _moveMonth(1);
+                } else if (velocity > 250) {
+                  _moveMonth(-1);
+                }
+              },
+              child: AnimatedSize(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 300),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 300),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) {
+                    final incoming = child.key == ValueKey(_month);
+                    final begin = Offset(
+                      (incoming ? 0.18 : -0.18) * _direction,
+                      0,
+                    );
+                    return FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(
+                        position: Tween<Offset>(
+                          begin: begin,
+                          end: Offset.zero,
+                        ).animate(animation),
+                        child: child,
                       ),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 7,
-                mainAxisExtent: 52,
-              ),
-              itemCount: leadingBlanks + daysInMonth,
-              itemBuilder: (context, index) {
-                if (index < leadingBlanks) return const SizedBox.shrink();
-                final day = index - leadingBlanks + 1;
-                final date = DateTime(_month.year, _month.month, day);
-                final isToday =
-                    date.year == now.year &&
-                    date.month == now.month &&
-                    date.day == now.day;
-                final holiday = holidayOn(_holidays, date);
-                return Container(
-                  margin: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    color: isToday
-                        ? theme.colorScheme.primary
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
-                    border: holiday != null && !isToday
-                        ? Border.all(color: theme.colorScheme.error)
-                        : null,
+                    );
+                  },
+                  layoutBuilder: (current, previous) => Stack(
+                    alignment: Alignment.topCenter,
+                    children: [...previous, ?current],
                   ),
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    key: ValueKey(_month),
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        '$day',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: isToday
-                              ? theme.colorScheme.onPrimary
-                              : holiday != null
-                              ? theme.colorScheme.error
-                              : null,
-                          fontWeight: isToday
-                              ? FontWeight.w800
-                              : FontWeight.w600,
-                        ),
+                      Row(
+                        children: [
+                          for (final name in const [
+                            'Sen',
+                            'Sel',
+                            'Rab',
+                            'Kam',
+                            'Jum',
+                            'Sab',
+                            'Min',
+                          ])
+                            Expanded(
+                              child: Text(
+                                name,
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
-                      Text(
-                        pasaranName(date),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontSize: 9,
-                          color: isToday
-                              ? theme.colorScheme.onPrimary
-                              : theme.colorScheme.onSurfaceVariant,
-                        ),
+                      const SizedBox(height: 6),
+                      GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 7,
+                              mainAxisExtent: 52,
+                            ),
+                        itemCount: leadingBlanks + daysInMonth,
+                        itemBuilder: (context, index) {
+                          if (index < leadingBlanks) {
+                            return const SizedBox.shrink();
+                          }
+                          final day = index - leadingBlanks + 1;
+                          final date = DateTime(_month.year, _month.month, day);
+                          final isToday =
+                              date.year == now.year &&
+                              date.month == now.month &&
+                              date.day == now.day;
+                          final holiday = holidayOn(_holidays, date);
+                          return Container(
+                            margin: const EdgeInsets.all(2),
+                            decoration: BoxDecoration(
+                              color: isToday
+                                  ? theme.colorScheme.primary
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(12),
+                              border: holiday != null && !isToday
+                                  ? Border.all(color: theme.colorScheme.error)
+                                  : null,
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  '$day',
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    color: isToday
+                                        ? theme.colorScheme.onPrimary
+                                        : holiday != null
+                                        ? theme.colorScheme.error
+                                        : null,
+                                    fontWeight: isToday
+                                        ? FontWeight.w800
+                                        : FontWeight.w600,
+                                  ),
+                                ),
+                                Text(
+                                  pasaranName(date),
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    fontSize: 9,
+                                    color: isToday
+                                        ? theme.colorScheme.onPrimary
+                                        : theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
                       ),
+                      if (monthHolidays.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        for (final holiday in monthHolidays)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text(
+                              '${holiday.date.day} ${monthNameId(holiday.date.month)}'
+                              ' • ${holiday.name}'
+                              '${holiday.isNational ? ' (libur nasional)' : ''}',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ),
+                      ],
                     ],
                   ),
-                );
-              },
-            ),
-            if (monthHolidays.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              for (final holiday in monthHolidays)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(
-                    '${holiday.date.day} ${monthNameId(holiday.date.month)}'
-                    ' • ${holiday.name}'
-                    '${holiday.isNational ? ' (libur nasional)' : ''}',
-                    style: theme.textTheme.bodySmall,
-                  ),
                 ),
-            ],
+              ),
+            ),
           ],
         ),
       ),
