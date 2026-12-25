@@ -1399,6 +1399,82 @@ void storageTests() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('sheet ayat panjang: tombol aksi terlihat, teks bisa scroll', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final store = LocalStore(preferences);
+    final longArabic = List.filled(60, 'هُوَ ٱلَّذِى يُصَوِّرُكُمْ').join(' ');
+    final longTranslation = List.filled(
+      40,
+      'Dialah yang membentuk kamu dalam rahim sebagaimana yang Dia kehendaki.',
+    ).join(' ');
+    await store.saveSurah(
+      Surah(
+        number: 3,
+        nameArabic: 'آل عمران',
+        nameLatin: "Ali 'Imran",
+        meaning: 'Keluarga Imran',
+        revelationType: 'Medinan',
+        description: 'Keluarga Imran',
+        ayahs: [
+          Ayah(
+            number: 7,
+            arabic: longArabic,
+            transliteration: 'Huwa',
+            translation: longTranslation,
+            juz: 3,
+          ),
+        ],
+      ),
+    );
+    final repository = QuranRepository(QuranApiClient(), store);
+    tester.view.physicalSize = const Size(720, 1280);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(brightness: Brightness.dark, useMaterial3: true),
+        home: ReaderScreen(
+          repository: repository,
+          number: 3,
+          initialAyah: 7,
+          appearance: const QuranXAppearance(),
+          audio: AudioController(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // Ketuk ayat di halaman mushaf membuka sheet detail.
+    await tester.tap(find.textContaining('يُصَوِّرُكُمْ').first);
+    await tester.pumpAndSettle();
+    expect(find.text('QS. 3:7'), findsOneWidget);
+    // Tombol aksi terlihat tanpa scroll, di dalam layar 360x640.
+    for (final label in [
+      'Putar audio',
+      'Bookmark',
+      'Tandai terakhir dibaca',
+    ]) {
+      final finder = find.text(label);
+      expect(finder, findsOneWidget, reason: label);
+      final rect = tester.getRect(finder);
+      expect(rect.bottom, lessThanOrEqualTo(640), reason: label);
+      expect(rect.top, greaterThanOrEqualTo(0), reason: label);
+    }
+    // Konten teks bisa di-scroll.
+    final scroll = find.byKey(const ValueKey('ayah-sheet-scroll'));
+    expect(scroll, findsOneWidget);
+    final state = tester.state<ScrollableState>(
+      find.descendant(of: scroll, matching: find.byType(Scrollable)),
+    );
+    expect(state.position.maxScrollExtent, greaterThan(0));
+    await tester.drag(scroll, const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(state.position.pixels, greaterThan(0));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('picker opsi membuka menu dan mengganti nilai', (tester) async {
     QuranXAppearance? changed;
     await tester.pumpWidget(
