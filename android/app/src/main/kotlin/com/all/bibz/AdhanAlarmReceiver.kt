@@ -13,5 +13,9 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
             putExtra("payload", intent.getStringExtra("payload") ?: "")
         }
         ContextCompat.startForegroundService(context, serviceIntent)
+        // Pasang ulang alarm tersisa + notifikasi menunggu sholat
+        // berikutnya, walau app sudah dibersihkan dari recent apps
+        // dan prosesnya mati sebelum alarm ini bunyi.
+        AdhanAlarmScheduler.rescheduleSaved(context)
     }
 }

@@ -77,6 +77,22 @@ object AdhanAlarmScheduler {
         // Bersihkan notifikasi duplikat jalur lama (ID terjadwal
         // Flutter 5000-5079) agar tidak menumpuk di lock screen.
         for (legacyId in 5000 until 5080) manager.cancel(legacyId)
+        val notification = buildWaitingNotification(context)
+        if (notification == null) {
+            AdhanWaitingService.stop(context)
+            manager.cancel(6900)
+            return
+        }
+        // Notifikasi menunggu ditopang foreground service agar app
+        // tetap berjalan di latar belakang setelah dibersihkan dari
+        // recent apps; notify biasa sebagai cadangan bila start
+        // service ditolak sistem dari jalur latar belakang.
+        AdhanWaitingService.start(context)
+        manager.notify(6900, notification)
+    }
+
+    fun buildWaitingNotification(context: Context): Notification? {
+        val manager = context.getSystemService(NotificationManager::class.java)
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(SAVED_ALARMS, null)
         val now = System.currentTimeMillis()
@@ -97,8 +113,7 @@ object AdhanAlarmScheduler {
             }
         }
         if (nextTrigger == Long.MAX_VALUE) {
-            manager.cancel(6900)
-            return
+            return null
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
@@ -143,7 +158,6 @@ object AdhanAlarmScheduler {
             .setChronometerCountDown(true)
             .setContentIntent(pendingIntent)
             .build()
-        manager.notify(6900, notification)
     }
 
     fun cancel(context: Context) {
@@ -158,6 +172,12 @@ object AdhanAlarmScheduler {
             }
         }
         preferences.edit().remove(SAVED_ALARMS).apply()
+        // Tidak ada alarm tersisa: service penunggu berhenti dan
+        // notifikasi menunggu hilang. schedule() memanggil cancel()
+        // lebih dulu lalu refreshWaitingNotification() menyalakannya
+        // lagi bila ada alarm berikutnya.
+        AdhanWaitingService.stop(context)
+        context.getSystemService(NotificationManager::class.java).cancel(6900)
     }
 
     private fun scheduleOne(
