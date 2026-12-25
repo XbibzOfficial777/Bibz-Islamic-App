@@ -1330,6 +1330,11 @@ class _MosqueBannerState extends State<_MosqueBanner>
     with WidgetsBindingObserver {
   bool _animate = true;
 
+  /// Banner di luar layar (sudah di-scroll lewat di Beranda,
+  /// Jadwal, atau Tentang) tidak beranimasi sama sekali.
+  bool _onScreen = true;
+  ScrollPosition? _scrollPosition;
+
   @override
   void initState() {
     super.initState();
@@ -1337,7 +1342,31 @@ class _MosqueBannerState extends State<_MosqueBanner>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final position = Scrollable.maybeOf(context)?.position;
+    if (position != _scrollPosition) {
+      _scrollPosition?.removeListener(_checkVisibility);
+      _scrollPosition = position;
+      _scrollPosition?.addListener(_checkVisibility);
+    }
+  }
+
+  void _checkVisibility() {
+    if (!mounted) return;
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize || !box.attached) return;
+    final top = box.localToGlobal(Offset.zero).dy;
+    final viewportHeight = MediaQuery.sizeOf(context).height;
+    final visible = top + box.size.height > 0 && top < viewportHeight;
+    if (visible != _onScreen) {
+      setState(() => _onScreen = visible);
+    }
+  }
+
+  @override
   void dispose() {
+    _scrollPosition?.removeListener(_checkVisibility);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -1418,7 +1447,7 @@ class _MosqueBannerState extends State<_MosqueBanner>
                 fit: BoxFit.contain,
                 alignment: Alignment.bottomCenter,
                 repeat: true,
-                animate: _animate && widget.active,
+                animate: _animate && widget.active && _onScreen,
                 frameRate: const FrameRate(18),
                 renderCache: RenderCache.drawingCommands,
                 errorBuilder: (context, error, stack) =>
