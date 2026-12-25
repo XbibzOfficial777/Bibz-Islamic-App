@@ -444,10 +444,6 @@ class HomeScreen extends StatefulWidget {
   final QuranXAppearance appearance;
   final SeasonalState seasonal;
 
-  /// Bila ada, banner menampilkan tanggal lengkap hari ini
-  /// (hari, pasaran, Masehi, Hijriah, catatan libur).
-  final SharedPreferences? preferences;
-
   /// Tema hari ini untuk label "Nonaktifkan Tema ..." di Pengaturan.
   final SeasonalState todaySeasonal;
   final Future<void> Function(QuranXAppearance) onAppearanceChanged;
@@ -1161,6 +1157,10 @@ class _MosqueBanner extends StatefulWidget {
   /// sabit Ramadan, ketupat Lebaran, kubah Jumat), tanpa kartu
   /// teks tambahan.
   final SeasonalState seasonal;
+
+  /// Bila ada, banner menampilkan tanggal lengkap hari ini
+  /// (hari, pasaran, Masehi, Hijriah, catatan libur).
+  final SharedPreferences? preferences;
 
   @override
   State<_MosqueBanner> createState() => _MosqueBannerState();
