@@ -1314,6 +1314,88 @@ void storageTests() {
     expect(results.single['subtitle'], contains('Maha Pengasih'));
   });
 
+  test('halaman mushaf mengelompokkan ayat tanpa menghilangkan', () {
+    final ayahs = List.generate(
+      25,
+      (i) => Ayah(
+        number: i + 1,
+        arabic: 'نص ' * 40,
+        transliteration: '',
+        translation: '',
+      ),
+    );
+    final pages = mushafPages(ayahs);
+    expect(pages.expand((page) => page).length, 25);
+    expect(pages.length, greaterThan(1));
+    for (final page in pages) {
+      expect(page.length, lessThanOrEqualTo(10));
+    }
+    // Katalog nama Arab + Makkiyah/Madaniyah lengkap 114.
+    expect(surahArabicNames.length, 114);
+    expect(surahRevelationTypes.length, 114);
+    expect(surahRevelationTypes[0], 'Makkiyah');
+    expect(surahRevelationTypes[1], 'Madaniyah');
+  });
+
+  testWidgets('mode mushaf tampil terang dan gelap, bisa ganti mode', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final store = LocalStore(preferences);
+    await store.saveSurah(
+      const Surah(
+        number: 1,
+        nameArabic: 'الفاتحة',
+        nameLatin: 'Al-Fatihah',
+        meaning: 'Pembukaan',
+        revelationType: 'Meccan',
+        description: 'Pembukaan',
+        ayahs: [
+          Ayah(
+            number: 1,
+            arabic: 'بِسْمِ ٱللَّهِ',
+            transliteration: 'Bismillah',
+            translation: 'Dengan nama Allah',
+            juz: 1,
+          ),
+          Ayah(
+            number: 2,
+            arabic: 'ٱلْحَمْدُ لِلَّهِ',
+            transliteration: 'Alhamdulillah',
+            translation: 'Segala puji bagi Allah',
+            juz: 1,
+          ),
+        ],
+      ),
+    );
+    final repository = QuranRepository(QuranApiClient(), store);
+    for (final brightness in [Brightness.light, Brightness.dark]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(brightness: brightness, useMaterial3: true),
+          home: ReaderScreen(
+            repository: repository,
+            number: 1,
+            initialAyah: 1,
+            appearance: const QuranXAppearance(),
+            audio: AudioController(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Halaman 1/'), findsWidgets);
+      expect(find.text('Putar surah'), findsOneWidget);
+      expect(find.textContaining('Makkiyah'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+    // Ganti ke mode daftar ayat.
+    await tester.tap(find.byTooltip('Mode daftar ayat'));
+    await tester.pumpAndSettle();
+    expect(find.text('Putar audio'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('picker opsi membuka menu dan mengganti nilai', (tester) async {
     QuranXAppearance? changed;
     await tester.pumpWidget(

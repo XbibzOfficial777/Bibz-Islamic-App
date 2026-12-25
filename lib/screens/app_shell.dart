@@ -1081,8 +1081,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           summary.name,
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
-        subtitle: Text('${summary.ayahCount} ayat'),
-        trailing: const Icon(Icons.chevron_right),
+        subtitle: Text(
+          '${surahRevelationTypes[summary.number - 1]} • '
+          '${summary.ayahCount} ayat',
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              surahArabicNames[summary.number - 1],
+              textDirection: TextDirection.rtl,
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+            const SizedBox(width: 4),
+            const Icon(Icons.chevron_right),
+          ],
+        ),
         onTap: () => _openSurah(context, summary.number, 1),
       ),
     ),

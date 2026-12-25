@@ -25,10 +25,25 @@ class _ReaderScreenState extends State<ReaderScreen> {
   final scrollController = ScrollController();
   int? tajwidAyah;
 
+  /// Mode mushaf (per halaman, geser seperti membuka kertas)
+  /// atau mode daftar ayat. Pilihan tersimpan.
+  late bool mushafMode;
+
   @override
   void initState() {
     super.initState();
+    mushafMode =
+        widget.repository.store.preferences.getBool('reader_mushaf_mode') ??
+        true;
     _load();
+  }
+
+  Future<void> _setMushafMode(bool value) async {
+    setState(() => mushafMode = value);
+    await widget.repository.store.preferences.setBool(
+      'reader_mushaf_mode',
+      value,
+    );
   }
 
   @override
@@ -119,6 +134,45 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
   }
 
+  /// Putar audio surah penuh dari mode mushaf; tombolnya berubah
+  /// state sama seperti tombol ayat.
+  Future<void> _toggleSurahAudio(Surah data) async {
+    final id = 'surah-${data.number}';
+    if (widget.audio.currentId == id) {
+      if (widget.audio.playing) {
+        await widget.audio.pause();
+      } else {
+        await widget.audio.resume();
+      }
+      return;
+    }
+    try {
+      final localPath = widget.repository.store.preferences.getString(
+        'audio_path_${data.number}',
+      );
+      if (localPath != null && await File(localPath).exists()) {
+        await widget.audio.playFile(File(localPath), id: id);
+      } else if (data.fullAudioUrl != null) {
+        await widget.audio.playUrl(data.fullAudioUrl!, id: id);
+      } else if (data.ayahs.first.audioUrl != null) {
+        await widget.audio.playUrl(data.ayahs.first.audioUrl!, id: id);
+      } else {
+        throw const FormatException('Audio surah belum tersedia');
+      }
+    } catch (error, stack) {
+      DiagnosticLog.record(
+        error,
+        stack,
+        context: 'reader.playSurah.${data.number}',
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Audio surah tidak dapat diputar.')),
+        );
+      }
+    }
+  }
+
   Future<void> _copyAyah(Ayah ayah) async {
     await Clipboard.setData(
       ClipboardData(
@@ -157,17 +211,157 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
     final data = surah!;
     return Scaffold(
-      appBar: AppBar(title: Text(data.nameLatin)),
-      body: ListView.builder(
-        controller: scrollController,
-        scrollCacheExtent: const ScrollCacheExtent.pixels(400),
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-        itemCount: data.ayahs.length + 1,
-        itemBuilder: (context, index) {
-          if (index == 0) return _header(data);
-          return _ayahCard(data.ayahs[index - 1]);
-        },
+      appBar: AppBar(
+        title: Text(data.nameLatin),
+        actions: [
+          IconButton(
+            tooltip: mushafMode ? 'Mode daftar ayat' : 'Mode mushaf',
+            onPressed: () => _setMushafMode(!mushafMode),
+            icon: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: ScaleTransition(scale: animation, child: child),
+              ),
+              child: Icon(
+                mushafMode ? Icons.view_list_outlined : Icons.menu_book,
+                key: ValueKey(mushafMode),
+              ),
+            ),
+          ),
+        ],
       ),
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 300),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        child: mushafMode
+            ? _MushafView(
+                key: const ValueKey('mushaf'),
+                surah: data,
+                initialAyah: widget.initialAyah,
+                audio: widget.audio,
+                onToggleSurah: () => _toggleSurahAudio(data),
+                onAyahTap: _showAyahSheet,
+                onPageAyah: (ayah) =>
+                    widget.repository.store.saveLastRead(widget.number, ayah),
+              )
+            : ListView.builder(
+                key: const ValueKey('list'),
+                controller: scrollController,
+                scrollCacheExtent: const ScrollCacheExtent.pixels(400),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                itemCount: data.ayahs.length + 1,
+                itemBuilder: (context, index) {
+                  if (index == 0) return _header(data);
+                  return _ayahCard(data.ayahs[index - 1]);
+                },
+              ),
+      ),
+    );
+  }
+
+  /// Ketuk ayat di mode mushaf: terjemahan, audio, bookmark, dan
+  /// tandai terakhir dibaca tetap tersedia tanpa keluar halaman.
+  void _showAyahSheet(Ayah ayah) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) {
+        final key = '${widget.number}:${ayah.number}';
+        final marked = widget.repository.store.bookmarks().contains(key);
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'QS. ${widget.number}:${ayah.number}',
+                  style: Theme.of(sheetContext).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  ayah.arabic,
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(fontSize: 26, height: 1.8),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  ayah.translation,
+                  style: const TextStyle(fontSize: 16, height: 1.5),
+                ),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ListenableBuilder(
+                      listenable: widget.audio,
+                      builder: (context, _) {
+                        final state = ayahAudioButtonState(
+                          currentId: widget.audio.currentId,
+                          playing: widget.audio.playing,
+                          loading: widget.audio.loading,
+                          ayahKey: key,
+                        );
+                        final (icon, label) = switch (state) {
+                          AyahAudioButtonState.play => (
+                            Icons.play_arrow,
+                            'Putar audio',
+                          ),
+                          AyahAudioButtonState.loading => (
+                            Icons.hourglass_top,
+                            'Memuat',
+                          ),
+                          AyahAudioButtonState.pause => (Icons.pause, 'Jeda'),
+                          AyahAudioButtonState.resume => (
+                            Icons.play_arrow,
+                            'Lanjutkan',
+                          ),
+                        };
+                        return FilledButton.tonalIcon(
+                          onPressed: state == AyahAudioButtonState.loading
+                              ? null
+                              : () => _toggleAyah(ayah),
+                          icon: Icon(icon),
+                          label: Text(label),
+                        );
+                      },
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        await _toggleBookmark(ayah);
+                        if (sheetContext.mounted) {
+                          Navigator.pop(sheetContext);
+                        }
+                      },
+                      icon: Icon(
+                        marked ? Icons.bookmark : Icons.bookmark_border,
+                      ),
+                      label: Text(marked ? 'Hapus bookmark' : 'Bookmark'),
+                    ),
+                    TextButton(
+                      onPressed: () async {
+                        await widget.repository.store.saveLastRead(
+                          widget.number,
+                          ayah.number,
+                        );
+                        if (sheetContext.mounted) {
+                          Navigator.pop(sheetContext);
+                        }
+                      },
+                      child: const Text('Tandai terakhir dibaca'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -355,6 +549,363 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   }
                 },
                 child: const Text('Tandai terakhir dibaca'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Pembagian halaman mode mushaf dari data ayat yang ada.
+/// Sumber data app tidak menyediakan pembagian halaman mushaf
+/// standar 604, jadi halaman di sini adalah halaman tampilan
+/// (dikelompokkan menurut panjang teks Arab), bukan nomor
+/// halaman mushaf cetak. Fungsi murni agar bisa diuji.
+List<List<Ayah>> mushafPages(
+  List<Ayah> ayahs, {
+  int maxChars = 1050,
+  int maxAyahs = 10,
+}) {
+  final pages = <List<Ayah>>[];
+  var current = <Ayah>[];
+  var chars = 0;
+  for (final ayah in ayahs) {
+    final length = ayah.arabic.length + 8;
+    if (current.isNotEmpty &&
+        (chars + length > maxChars || current.length >= maxAyahs)) {
+      pages.add(current);
+      current = <Ayah>[];
+      chars = 0;
+    }
+    current.add(ayah);
+    chars += length;
+  }
+  if (current.isNotEmpty) pages.add(current);
+  return pages;
+}
+
+/// Mode baca mushaf: per halaman seperti Al-Quran pada umumnya,
+/// geser mengikuti jari dengan animasi kertas dibuka (rotasi
+/// perspektif di tepi jilid + bayangan gradien), hanya
+/// transform/opacity, ringan. Arah geser RTL seperti mushaf:
+/// halaman berikutnya digeser dari kiri. Terang/gelap mengikuti
+/// tema dengan kontras aman.
+class _MushafView extends StatefulWidget {
+  const _MushafView({
+    super.key,
+    required this.surah,
+    required this.initialAyah,
+    required this.audio,
+    required this.onToggleSurah,
+    required this.onAyahTap,
+    required this.onPageAyah,
+  });
+
+  final Surah surah;
+  final int initialAyah;
+  final AudioController audio;
+  final VoidCallback onToggleSurah;
+  final ValueChanged<Ayah> onAyahTap;
+
+  /// Ayat pertama halaman yang sedang dibuka (posisi terakhir).
+  final ValueChanged<int> onPageAyah;
+
+  @override
+  State<_MushafView> createState() => _MushafViewState();
+}
+
+class _MushafViewState extends State<_MushafView> {
+  late final List<List<Ayah>> _pages;
+  late final PageController _controller;
+  late int _page;
+
+  @override
+  void initState() {
+    super.initState();
+    _pages = mushafPages(widget.surah.ayahs);
+    _page = _pages.indexWhere(
+      (page) => page.any((ayah) => ayah.number == widget.initialAyah),
+    );
+    if (_page < 0) _page = 0;
+    _controller = PageController(initialPage: _page);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _goTo(int page) {
+    if (page < 0 || page >= _pages.length) return;
+    _controller.animateToPage(
+      page,
+      duration: const Duration(milliseconds: 420),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    // Kertas mushaf: terang hangat di mode terang, permukaan
+    // gelap lembut di mode gelap; teks selalu onSurface.
+    final paper = dark ? scheme.surfaceContainerLow : const Color(0xfffffbf2);
+    return Column(
+      children: [
+        Expanded(
+          child: PageView.builder(
+            controller: _controller,
+            reverse: true,
+            itemCount: _pages.length,
+            onPageChanged: (page) {
+              setState(() => _page = page);
+              widget.onPageAyah(_pages[page].first.number);
+            },
+            itemBuilder: (context, index) {
+              return AnimatedBuilder(
+                animation: _controller,
+                builder: (context, child) {
+                  var delta = 0.0;
+                  if (_controller.hasClients &&
+                      _controller.position.haveDimensions) {
+                    delta = ((_controller.page ?? _page.toDouble()) - index)
+                        .clamp(-1.0, 1.0);
+                  }
+                  final turning = delta.abs();
+                  // Kertas dibuka: halaman berputar di tepi jilid
+                  // mengikuti jari, bayangan menggelap di lipatan.
+                  final matrix = Matrix4.identity()
+                    ..setEntry(3, 2, 0.0012)
+                    ..rotateY(delta * 0.55);
+                  return Transform(
+                    transform: matrix,
+                    alignment: delta >= 0
+                        ? Alignment.centerLeft
+                        : Alignment.centerRight,
+                    child: Stack(
+                      children: [
+                        child!,
+                        if (turning > 0.01)
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(24),
+                                  gradient: LinearGradient(
+                                    begin: delta >= 0
+                                        ? Alignment.centerLeft
+                                        : Alignment.centerRight,
+                                    end: delta >= 0
+                                        ? Alignment.centerRight
+                                        : Alignment.centerLeft,
+                                    colors: [
+                                      Colors.black.withValues(
+                                        alpha: 0.28 * turning,
+                                      ),
+                                      Colors.transparent,
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                },
+                child: _pageContent(context, index, paper),
+              );
+            },
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: ListenableBuilder(
+            listenable: widget.audio,
+            builder: (context, _) {
+              final state = ayahAudioButtonState(
+                currentId: widget.audio.currentId,
+                playing: widget.audio.playing,
+                loading: widget.audio.loading,
+                ayahKey: 'surah-${widget.surah.number}',
+              );
+              final (icon, label) = switch (state) {
+                AyahAudioButtonState.play => (Icons.play_arrow, 'Putar surah'),
+                AyahAudioButtonState.loading => (Icons.hourglass_top, 'Memuat'),
+                AyahAudioButtonState.pause => (Icons.pause, 'Jeda'),
+                AyahAudioButtonState.resume => (Icons.play_arrow, 'Lanjutkan'),
+              };
+              return FilledButton.tonalIcon(
+                onPressed: state == AyahAudioButtonState.loading
+                    ? null
+                    : widget.onToggleSurah,
+                icon: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: Icon(icon, key: ValueKey(state)),
+                ),
+                label: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: Text(label, key: ValueKey(label)),
+                ),
+              );
+            },
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: 'Halaman sebelumnya',
+                onPressed: _page > 0 ? () => _goTo(_page - 1) : null,
+                icon: const Icon(Icons.chevron_right),
+              ),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      child: Text(
+                        'Halaman ${_page + 1} dari ${_pages.length}',
+                        key: ValueKey(_page),
+                        style: theme.textTheme.labelLarge,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: LinearProgressIndicator(
+                        value: _pages.isEmpty ? 0 : (_page + 1) / _pages.length,
+                        minHeight: 4,
+                        backgroundColor: scheme.surfaceContainerHighest,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Halaman berikutnya',
+                onPressed: _page < _pages.length - 1
+                    ? () => _goTo(_page + 1)
+                    : null,
+                icon: const Icon(Icons.chevron_left),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _pageContent(BuildContext context, int index, Color paper) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final ayahs = _pages[index];
+    final juz = ayahs.first.juz;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Container(
+        decoration: BoxDecoration(
+          color: paper,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: scheme.outlineVariant.withValues(alpha: 0.7),
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+              child: Row(
+                children: [
+                  Text(
+                    '${juz == null ? '' : 'Juz $juz • '}'
+                    'Halaman ${index + 1}/${_pages.length}',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    widget.surah.nameArabic,
+                    textDirection: TextDirection.rtl,
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1, indent: 20, endIndent: 20),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (index == 0) ...[
+                      Text(
+                        widget.surah.nameLatin,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${surahRevelationTypes[widget.surah.number - 1]} • '
+                        '${widget.surah.ayahs.length} ayat',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+                    for (final ayah in ayahs)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () => widget.onAyahTap(ayah),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 6,
+                          ),
+                          child: Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(text: ayah.arabic),
+                                TextSpan(
+                                  text: ' ﴿${ayah.number}﴾',
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    color: scheme.primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            textDirection: TextDirection.rtl,
+                            textAlign: TextAlign.justify,
+                            style: TextStyle(
+                              fontSize: 27,
+                              height: 1.9,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ],
