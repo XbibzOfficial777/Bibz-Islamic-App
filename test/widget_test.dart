@@ -1447,7 +1447,7 @@ void storageTests() {
     );
     await tester.pumpAndSettle();
     // Ketuk ayat di halaman mushaf membuka sheet detail.
-    await tester.tap(find.textContaining('يُصَوِّرُكُمْ').first);
+    await tester.tap(find.byType(InkWell).first);
     await tester.pumpAndSettle();
     expect(find.text('QS. 3:7'), findsOneWidget);
     // Tombol aksi terlihat tanpa scroll, di dalam layar 360x640.
