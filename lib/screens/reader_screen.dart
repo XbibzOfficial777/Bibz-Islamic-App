@@ -286,7 +286,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   ayah.arabic,
                   textDirection: TextDirection.rtl,
                   textAlign: TextAlign.right,
-                  style: const TextStyle(fontSize: 26, height: 1.8),
+                  style: const TextStyle(
+                    fontFamily: arabicFontFamily,
+                    fontSize: 26,
+                    height: 1.8,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Text(
@@ -373,7 +377,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
         Text(
           data.nameArabic,
           textDirection: TextDirection.rtl,
-          style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w700),
+          style: const TextStyle(
+            fontFamily: arabicFontFamily,
+            fontSize: 34,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         const SizedBox(height: 4),
         Text(
@@ -512,7 +520,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
               ayah.arabic,
               textDirection: TextDirection.rtl,
               textAlign: TextAlign.right,
-              style: const TextStyle(fontSize: 29, height: 1.8),
+              style: const TextStyle(
+                fontFamily: arabicFontFamily,
+                fontSize: 29,
+                height: 1.8,
+              ),
             ),
             if (tajwidAyah == ayah.number) TajwidPanel(text: ayah.arabic),
             if (widget.appearance.showTransliteration) ...[
@@ -677,11 +689,15 @@ class _MushafViewState extends State<_MushafView> {
                         .clamp(-1.0, 1.0);
                   }
                   final turning = delta.abs();
-                  // Kertas dibuka: halaman berputar di tepi jilid
-                  // mengikuti jari, bayangan menggelap di lipatan.
+                  // Page flip ala FlipHTML5: halaman melengkung
+                  // membalik di tepi jilid mengikuti jari (sudut
+                  // besar + perspektif), bayangan lipatan dan
+                  // sorotan tepi kertas bergerak bersamanya.
+                  // Hanya transform/opacity, halaman tetangga saja
+                  // yang dirender PageView.
                   final matrix = Matrix4.identity()
-                    ..setEntry(3, 2, 0.0012)
-                    ..rotateY(delta * 0.55);
+                    ..setEntry(3, 2, 0.0016)
+                    ..rotateY(delta * 1.15);
                   return Transform(
                     transform: matrix,
                     alignment: delta >= 0
@@ -703,9 +719,16 @@ class _MushafViewState extends State<_MushafView> {
                                     end: delta >= 0
                                         ? Alignment.centerRight
                                         : Alignment.centerLeft,
+                                    stops: const [0, 0.35, 0.7, 1],
                                     colors: [
                                       Colors.black.withValues(
-                                        alpha: 0.28 * turning,
+                                        alpha: 0.38 * turning,
+                                      ),
+                                      Colors.black.withValues(
+                                        alpha: 0.16 * turning,
+                                      ),
+                                      Colors.white.withValues(
+                                        alpha: 0.10 * turning,
                                       ),
                                       Colors.transparent,
                                     ],
@@ -837,6 +860,7 @@ class _MushafViewState extends State<_MushafView> {
                     widget.surah.nameArabic,
                     textDirection: TextDirection.rtl,
                     style: TextStyle(
+                      fontFamily: arabicFontFamily,
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
                       color: scheme.onSurface,
@@ -887,6 +911,7 @@ class _MushafViewState extends State<_MushafView> {
                                 TextSpan(
                                   text: ' ﴿${ayah.number}﴾',
                                   style: TextStyle(
+                                    fontFamily: arabicFontFamily,
                                     fontSize: 17,
                                     color: scheme.primary,
                                     fontWeight: FontWeight.w700,
@@ -897,6 +922,7 @@ class _MushafViewState extends State<_MushafView> {
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.justify,
                             style: TextStyle(
+                              fontFamily: arabicFontFamily,
                               fontSize: 27,
                               height: 1.9,
                               color: scheme.onSurface,

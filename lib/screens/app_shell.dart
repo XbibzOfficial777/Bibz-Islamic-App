@@ -1092,6 +1092,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               surahArabicNames[summary.number - 1],
               textDirection: TextDirection.rtl,
               style: TextStyle(
+                fontFamily: arabicFontFamily,
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
                 color: Theme.of(context).colorScheme.primary,

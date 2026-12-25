@@ -1499,4 +1499,26 @@ void storageTests() {
     );
     expect(schedule.times['imsak'], '03:57');
   });
+
+  testWidgets('glyph penanda ayat Arab ter-render dengan Amiri', (
+    tester,
+  ) async {
+    // Al-Baqarah 39/59 + penanda ornamental U+FD3E/U+FD3F yang
+    // sebelumnya jadi kotak tofu di font sistem.
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Text(
+            'وَالَّذِينَ كَفَرُوا وَكَذَّبُوا بِآيَاتِنَا ﴿٣٩﴾',
+            textDirection: TextDirection.rtl,
+            style: TextStyle(fontFamily: arabicFontFamily, fontSize: 27),
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('﴿٣٩﴾'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    final font = await rootBundle.load('assets/fonts/Amiri-Regular.ttf');
+    expect(font.lengthInBytes, greaterThan(100000));
+  });
 }

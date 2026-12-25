@@ -367,11 +367,7 @@ class _OptionPickerState<T> extends State<_OptionPicker<T>>
     _controller.forward(from: 0);
   }
 
-  Widget _menuItem(
-    BuildContext context,
-    DropdownMenuItem<T> item,
-    int index,
-  ) {
+  Widget _menuItem(BuildContext context, DropdownMenuItem<T> item, int index) {
     final scheme = Theme.of(context).colorScheme;
     final selected = item.value == widget.value;
     // Item masuk bertingkat: jeda kecil per item, tetap ringan.
@@ -391,18 +387,14 @@ class _OptionPickerState<T> extends State<_OptionPicker<T>>
       ),
       child: ListTile(
         dense: true,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         tileColor: selected ? scheme.secondaryContainer : null,
         leading: selected
             ? Icon(Icons.check, color: scheme.primary)
             : const SizedBox(width: 24),
         title: DefaultTextStyle(
           style: Theme.of(context).textTheme.bodyLarge!.copyWith(
-            color: selected
-                ? scheme.onSecondaryContainer
-                : scheme.onSurface,
+            color: selected ? scheme.onSecondaryContainer : scheme.onSurface,
           ),
           child: item.child,
         ),
@@ -457,10 +449,7 @@ class _OptionPickerState<T> extends State<_OptionPicker<T>>
                   ? Duration.zero
                   : const Duration(milliseconds: 280),
               curve: Curves.easeOutCubic,
-              child: Icon(
-                Icons.expand_more,
-                color: scheme.onSurfaceVariant,
-              ),
+              child: Icon(Icons.expand_more, color: scheme.onSurfaceVariant),
             ),
           ],
         ),
