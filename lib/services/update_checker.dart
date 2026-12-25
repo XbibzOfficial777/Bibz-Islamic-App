@@ -915,9 +915,7 @@ class UpdateChecker {
     if (response.statusCode == 403 || response.statusCode == 429) {
       // Rate limit unauthenticated 60/jam per IP; hormati reset-nya
       // dan jangan bakar kuota dengan polling buta.
-      final reset = int.tryParse(
-        response.headers['x-ratelimit-reset'] ?? '',
-      );
+      final reset = int.tryParse(response.headers['x-ratelimit-reset'] ?? '');
       final retryAfter = int.tryParse(response.headers['retry-after'] ?? '');
       _apiBlockedUntil = reset != null
           ? DateTime.fromMillisecondsSinceEpoch(reset * 1000)
@@ -942,9 +940,7 @@ class UpdateChecker {
 
   Future<http.Response> _apiGet(String? etag) => _client
       .get(
-        Uri.parse(
-          'https://api.github.com/repos/$_updateRepo/releases/latest',
-        ),
+        Uri.parse('https://api.github.com/repos/$_updateRepo/releases/latest'),
         headers: {
           'accept': 'application/vnd.github+json',
           'user-agent': _userAgent,

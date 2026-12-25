@@ -157,8 +157,7 @@ class _AboutScreenState extends State<AboutScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              checker.lastDiagnostic ??
-                  'Sudah versi terbaru ($appVersion).',
+              checker.lastDiagnostic ?? 'Sudah versi terbaru ($appVersion).',
             ),
           ),
         );
@@ -314,9 +313,7 @@ class _AboutScreenState extends State<AboutScreen> {
               OutlinedButton.icon(
                 onPressed: checkingUpdate ? null : _checkUpdateManually,
                 icon: const Icon(Icons.system_update_outlined),
-                label: Text(
-                  checkingUpdate ? 'Mengecek update…' : 'Cek update',
-                ),
+                label: Text(checkingUpdate ? 'Mengecek update…' : 'Cek update'),
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(

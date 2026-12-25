@@ -1569,23 +1569,30 @@ void storageTests() {
     expect((await checker.check())?.version, '1.8.14');
   });
 
-  test('updater: API rate-limit 403 fallback redirect github.com',
-      () async {
+  test('updater: API rate-limit 403 fallback redirect github.com', () async {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
     var apiCalls = 0;
     final client = http_testing.MockClient((request) async {
       if (request.url.host == 'api.github.com') {
         apiCalls++;
-        return http.Response('rate limited', 403, headers: {
-          'x-ratelimit-reset':
-              '${DateTime(2026, 12, 25, 16).millisecondsSinceEpoch ~/ 1000}',
-        });
+        return http.Response(
+          'rate limited',
+          403,
+          headers: {
+            'x-ratelimit-reset':
+                '${DateTime(2026, 12, 25, 16).millisecondsSinceEpoch ~/ 1000}',
+          },
+        );
       }
-      return http.Response('', 302, headers: {
-        'location':
-            'https://github.com/XbibzOfficial777/QuranX/releases/tag/v1.8.16',
-      });
+      return http.Response(
+        '',
+        302,
+        headers: {
+          'location':
+              'https://github.com/XbibzOfficial777/QuranX/releases/tag/v1.8.16',
+        },
+      );
     });
     final checker = UpdateChecker(
       client: client,
