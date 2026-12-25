@@ -1,0 +1,42 @@
+name: Bug report
+description: Laporkan bug pada QuranX
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Versi QuranX
+      placeholder: "1.8.12"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: HP dan versi Android
+      placeholder: "Redmi Note 13 4G, Android 14"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Langkah mereproduksi
+      placeholder: "1. Buka ... 2. Ketuk ... 3. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Hasil yang diharapkan
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Hasil yang terjadi
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshot atau keterangan tambahan
