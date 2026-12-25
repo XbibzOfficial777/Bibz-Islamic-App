@@ -1734,6 +1734,7 @@ void storageTests() {
           '&lt;li&gt;Tombol Cek update&lt;/li&gt;&lt;/ul&gt;'
           '</content></entry></feed>',
           200,
+          headers: {'content-type': 'application/atom+xml; charset=utf-8'},
         );
       }
       if (request.url.path.contains('/expanded_assets/')) {
