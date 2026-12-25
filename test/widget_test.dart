@@ -1387,7 +1387,15 @@ void storageTests() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('Halaman 1/'), findsWidgets);
+      debugPrint(
+      tester
+          .widgetList<Text>(find.byType(Text))
+          .map((w) => w.data)
+          .whereType<String>()
+          .take(20)
+          .join(' | '),
+    );
+    expect(find.textContaining('Halaman 1/'), findsWidgets);
       expect(find.text('Putar surah'), findsOneWidget);
       expect(find.textContaining('Makkiyah'), findsOneWidget);
       expect(tester.takeException(), isNull);
