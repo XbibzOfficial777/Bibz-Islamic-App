@@ -1451,11 +1451,7 @@ void storageTests() {
     await tester.pumpAndSettle();
     expect(find.text('QS. 3:7'), findsOneWidget);
     // Tombol aksi terlihat tanpa scroll, di dalam layar 360x640.
-    for (final label in [
-      'Putar audio',
-      'Bookmark',
-      'Tandai terakhir dibaca',
-    ]) {
+    for (final label in ['Putar audio', 'Bookmark', 'Tandai terakhir dibaca']) {
       final finder = find.text(label);
       expect(finder, findsOneWidget, reason: label);
       final rect = tester.getRect(finder);
