@@ -126,6 +126,44 @@ class AppearanceSettingsCard extends StatelessWidget {
           ),
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
+            title: const Text('Tema musiman otomatis'),
+            subtitle: const Text(
+              'Jumat, Ramadan, Idul Fitri, Idul Adha, dan Natal bersalju',
+            ),
+            value: appearance.seasonalThemeEnabled,
+            onChanged: (value) =>
+                onChanged(appearance.copyWith(seasonalThemeEnabled: value)),
+          ),
+          if (appearance.seasonalThemeEnabled) ...[
+            const SizedBox(height: 8),
+            _labeledDropdown<String>(
+              context,
+              label: 'Pratinjau tema musiman',
+              initialValue: appearance.seasonalPreview,
+              items: const [
+                DropdownMenuItem(
+                  value: 'auto',
+                  child: Text('Otomatis (realtime)'),
+                ),
+                DropdownMenuItem(value: 'friday', child: Text('Jumat')),
+                DropdownMenuItem(value: 'ramadan', child: Text('Ramadan')),
+                DropdownMenuItem(value: 'eid_fitr', child: Text('Idul Fitri')),
+                DropdownMenuItem(value: 'eid_adha', child: Text('Idul Adha')),
+                DropdownMenuItem(
+                  value: 'christmas',
+                  child: Text('Natal (salju)'),
+                ),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  onChanged(appearance.copyWith(seasonalPreview: value));
+                }
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
             title: const Text('Tampilkan transliterasi'),
             value: appearance.showTransliteration,
             onChanged: (value) =>

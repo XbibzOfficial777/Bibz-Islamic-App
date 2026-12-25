@@ -59,8 +59,10 @@ class BibzApp extends StatefulWidget {
   State<BibzApp> createState() => _BibzAppState();
 }
 
-class _BibzAppState extends State<BibzApp> {
+class _BibzAppState extends State<BibzApp> with WidgetsBindingObserver {
   late QuranXAppearance appearance;
+  late SeasonalMoment seasonalMoment;
+  Timer? _seasonalTimer;
   late final AudioController audio;
   late final NetworkMonitor network;
   late final BackgroundDownloadCoordinator downloads;
@@ -70,6 +72,14 @@ class _BibzAppState extends State<BibzApp> {
   void initState() {
     super.initState();
     appearance = widget.repository.store.appearance();
+    seasonalMoment = _resolveMoment();
+    WidgetsBinding.instance.addObserver(this);
+    // Realtime: tema berganti sendiri saat tanggal berubah selagi
+    // app terbuka, tanpa restart.
+    _seasonalTimer = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => _refreshMoment(),
+    );
     audio = AudioController();
     network = NetworkMonitor();
     ownsDownloads = widget.downloads == null;
@@ -77,8 +87,28 @@ class _BibzAppState extends State<BibzApp> {
         widget.downloads ?? BackgroundDownloadCoordinator(widget.repository);
   }
 
+  SeasonalMoment _resolveMoment() => resolveSeasonalMoment(
+    DateTime.now(),
+    enabled: appearance.seasonalThemeEnabled,
+    preview: appearance.seasonalPreview,
+  );
+
+  void _refreshMoment() {
+    final next = _resolveMoment();
+    if (mounted && next != seasonalMoment) {
+      setState(() => seasonalMoment = next);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshMoment();
+  }
+
   @override
   void dispose() {
+    _seasonalTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     audio.dispose();
     network.dispose();
     if (ownsDownloads) downloads.dispose();
@@ -87,11 +117,21 @@ class _BibzAppState extends State<BibzApp> {
 
   Future<void> setAppearance(QuranXAppearance value) async {
     await widget.repository.store.saveAppearance(value);
-    if (mounted) setState(() => appearance = value);
+    if (mounted) {
+      setState(() {
+        appearance = value;
+        seasonalMoment = _resolveMoment();
+      });
+    }
   }
 
   ThemeData _theme(ColorScheme? dynamicScheme, Brightness brightness) =>
-      quranxTheme(appearance, dynamicScheme, brightness);
+      quranxTheme(
+        appearance,
+        dynamicScheme,
+        brightness,
+        seasonal: seasonalMoment,
+      );
 
   @override
   Widget build(BuildContext context) => DynamicColorBuilder(
@@ -109,9 +149,24 @@ class _BibzAppState extends State<BibzApp> {
           0.85,
           2.0,
         );
+        final isDark = switch (appearance.themeMode) {
+          ThemeMode.dark => true,
+          ThemeMode.light => false,
+          ThemeMode.system => media.platformBrightness == Brightness.dark,
+        };
         return MediaQuery(
           data: media.copyWith(textScaler: TextScaler.linear(scale)),
-          child: child ?? const SizedBox.shrink(),
+          child: Stack(
+            children: [
+              child ?? const SizedBox.shrink(),
+              if (seasonalMoment == SeasonalMoment.christmas)
+                Positioned.fill(
+                  child: SnowfallOverlay(
+                    color: isDark ? Colors.white : const Color(0xff38bdf8),
+                  ),
+                ),
+            ],
+          ),
         );
       },
       home: HomeScreen(
@@ -121,6 +176,7 @@ class _BibzAppState extends State<BibzApp> {
         audio: audio,
         network: network,
         downloads: downloads,
+        seasonalMoment: seasonalMoment,
       ),
     ),
   );
@@ -131,9 +187,17 @@ class _BibzAppState extends State<BibzApp> {
 ThemeData quranxTheme(
   QuranXAppearance appearance,
   ColorScheme? dynamicScheme,
-  Brightness brightness,
-) {
-  final scheme = appearance.useDynamicColor && dynamicScheme != null
+  Brightness brightness, {
+  SeasonalMoment seasonal = SeasonalMoment.none,
+}) {
+  // Tema musiman mengganti seed aksen; komponen Material 3 dan
+  // kontras dari ColorScheme.fromSeed tetap sama amannya.
+  final scheme = seasonal != SeasonalMoment.none
+      ? ColorScheme.fromSeed(
+          seedColor: seasonal.seedColor,
+          brightness: brightness,
+        )
+      : appearance.useDynamicColor && dynamicScheme != null
       ? dynamicScheme.harmonized()
       : ColorScheme.fromSeed(
           seedColor: appearance.seedColor,
@@ -353,9 +417,11 @@ class HomeScreen extends StatefulWidget {
     required this.audio,
     required this.network,
     required this.downloads,
+    this.seasonalMoment = SeasonalMoment.none,
   });
   final QuranRepository repository;
   final QuranXAppearance appearance;
+  final SeasonalMoment seasonalMoment;
   final Future<void> Function(QuranXAppearance) onAppearanceChanged;
   final AudioController audio;
   final NetworkMonitor network;
@@ -755,6 +821,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
           ),
         ),
+        if (widget.seasonalMoment != SeasonalMoment.none) ...[
+          const SizedBox(height: 16),
+          Card(
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                child: Icon(
+                  widget.seasonalMoment.icon,
+                  color: Theme.of(context).colorScheme.onPrimaryContainer,
+                ),
+              ),
+              title: Text(widget.seasonalMoment.greeting),
+              subtitle: Text(
+                'Tema ${widget.seasonalMoment.label} aktif otomatis',
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         if (last != null)
           Card(
