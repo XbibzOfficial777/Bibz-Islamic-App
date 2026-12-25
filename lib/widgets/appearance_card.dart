@@ -133,8 +133,7 @@ class AppearanceSettingsCard extends StatelessWidget {
             title: Text(todaySeasonal.disableLabel),
             subtitle: Text(
               appearance.seasonalThemeEnabled
-                  ? 'Tema ${todaySeasonal.label} aktif otomatis, '
-                        'realtime mengikuti tanggal'
+                  ? 'Tema ${todaySeasonal.label} sedang aktif'
                   : 'Tema dimatikan, tampilan biasa',
             ),
             value: !appearance.seasonalThemeEnabled,

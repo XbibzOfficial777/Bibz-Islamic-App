@@ -45,7 +45,7 @@ class _TajwidPanelState extends State<TajwidPanel> {
       if (snapshot.hasError) {
         return ListTile(
           leading: const Icon(Icons.info_outline),
-          title: const Text('Tajwid Mode tidak tersedia'),
+          title: const Text('Mode tajwid tidak tersedia'),
           subtitle: Text('${snapshot.error}'),
         );
       }
@@ -58,11 +58,10 @@ class _TajwidPanelState extends State<TajwidPanel> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Tajwid Mode berwarna',
-                style: TextStyle(fontWeight: FontWeight.w700),
+              Text(
+                'Aturan tajwid (${data.totalRules})',
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
-              Text('API mendeteksi ${data.totalRules} kelompok aturan.'),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 6,
@@ -80,8 +79,8 @@ class _TajwidPanelState extends State<TajwidPanel> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Warna menandai kelompok aturan yang dikembalikan API. '
-                'API saat ini belum memberikan rentang karakter untuk mewarnai setiap huruf Arab.',
+                'Warna hanya penanda kelompok aturan; huruf Arab '
+                'belum diwarnai per huruf.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               if (data.guidance.isNotEmpty) ...[
