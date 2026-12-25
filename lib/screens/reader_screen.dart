@@ -69,19 +69,29 @@ class _ReaderScreenState extends State<ReaderScreen> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _playAyah(Ayah ayah) async {
+  /// Tombol audio satu ayat: putar, jeda, lanjutkan. Hanya ayat
+  /// yang sedang diputar yang tombolnya berubah.
+  Future<void> _toggleAyah(Ayah ayah) async {
+    final key = '${widget.number}:${ayah.number}';
+    if (widget.audio.currentId == key) {
+      if (widget.audio.playing) {
+        await widget.audio.pause();
+      } else {
+        await widget.audio.resume();
+      }
+      return;
+    }
     try {
       final localPath = widget.repository.store.preferences.getString(
         'audio_path_${widget.number}',
       );
       if (localPath != null && await File(localPath).exists()) {
-        await widget.audio.playFile(File(localPath));
+        await widget.audio.playFile(File(localPath), id: key);
       } else if (ayah.audioUrl != null) {
-        await widget.audio.playUrl(ayah.audioUrl!);
+        await widget.audio.playUrl(ayah.audioUrl!, id: key);
       } else {
         throw const FormatException('Audio ayat belum tersedia');
       }
-      if (mounted) setState(() {});
     } catch (error, stack) {
       final detail = DiagnosticLog.record(
         error,
@@ -238,17 +248,56 @@ class _ReaderScreenState extends State<ReaderScreen> {
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                FilledButton.tonalIcon(
-                  onPressed: () => _playAyah(ayah),
-                  icon: const Icon(Icons.play_arrow),
-                  label: const Text('Putar audio'),
+                // Tombol mengikuti state pemutar secara realtime:
+                // diputar jadi Jeda, dijeda jadi Lanjutkan, selesai
+                // atau ganti ayat kembali Putar audio. Hanya ayat
+                // yang sedang diputar yang berubah.
+                ListenableBuilder(
+                  listenable: widget.audio,
+                  builder: (context, _) {
+                    final state = ayahAudioButtonState(
+                      currentId: widget.audio.currentId,
+                      playing: widget.audio.playing,
+                      loading: widget.audio.loading,
+                      ayahKey: key,
+                    );
+                    final (icon, label) = switch (state) {
+                      AyahAudioButtonState.play => (
+                        Icons.play_arrow,
+                        'Putar audio',
+                      ),
+                      AyahAudioButtonState.loading => (
+                        Icons.hourglass_top,
+                        'Memuat',
+                      ),
+                      AyahAudioButtonState.pause => (Icons.pause, 'Jeda'),
+                      AyahAudioButtonState.resume => (
+                        Icons.play_arrow,
+                        'Lanjutkan',
+                      ),
+                    };
+                    return FilledButton.tonalIcon(
+                      onPressed: state == AyahAudioButtonState.loading
+                          ? null
+                          : () => _toggleAyah(ayah),
+                      icon: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 200),
+                        transitionBuilder: (child, animation) => FadeTransition(
+                          opacity: animation,
+                          child: ScaleTransition(
+                            scale: animation,
+                            child: child,
+                          ),
+                        ),
+                        child: Icon(icon, key: ValueKey(state)),
+                      ),
+                      label: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 200),
+                        child: Text(label, key: ValueKey(label)),
+                      ),
+                    );
+                  },
                 ),
-                if (widget.audio.playing && widget.audio.currentSource != null)
-                  OutlinedButton.icon(
-                    onPressed: widget.audio.pause,
-                    icon: const Icon(Icons.pause),
-                    label: const Text('Jeda'),
-                  ),
                 if (widget.appearance.tajwidMode)
                   IconButton(
                     tooltip: 'Analisis Tajwid',

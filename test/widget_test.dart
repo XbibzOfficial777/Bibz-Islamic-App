@@ -1224,4 +1224,66 @@ void storageTests() {
     expect(find.text('Desember 2026'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  test('tombol audio ayat berubah mengikuti state pemutar', () {
+    // Belum ada yang diputar: semua tombol Putar audio.
+    expect(
+      ayahAudioButtonState(
+        currentId: null,
+        playing: false,
+        loading: false,
+        ayahKey: '3:1',
+      ),
+      AyahAudioButtonState.play,
+    );
+    // Ayat 3:1 diputar: tombolnya jadi Jeda, ayat lain tetap Putar.
+    expect(
+      ayahAudioButtonState(
+        currentId: '3:1',
+        playing: true,
+        loading: false,
+        ayahKey: '3:1',
+      ),
+      AyahAudioButtonState.pause,
+    );
+    expect(
+      ayahAudioButtonState(
+        currentId: '3:1',
+        playing: true,
+        loading: false,
+        ayahKey: '3:2',
+      ),
+      AyahAudioButtonState.play,
+    );
+    // Dimuat: tombol ayat itu Memuat, bukan Lanjutkan.
+    expect(
+      ayahAudioButtonState(
+        currentId: '3:1',
+        playing: false,
+        loading: true,
+        ayahKey: '3:1',
+      ),
+      AyahAudioButtonState.loading,
+    );
+    // Dijeda: tombol ayat yang sama jadi Lanjutkan.
+    expect(
+      ayahAudioButtonState(
+        currentId: '3:1',
+        playing: false,
+        loading: false,
+        ayahKey: '3:1',
+      ),
+      AyahAudioButtonState.resume,
+    );
+    // Selesai/ganti ayat: currentId bersih, kembali Putar audio.
+    expect(
+      ayahAudioButtonState(
+        currentId: null,
+        playing: false,
+        loading: false,
+        ayahKey: '3:1',
+      ),
+      AyahAudioButtonState.play,
+    );
+  });
 }

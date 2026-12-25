@@ -192,7 +192,7 @@ class _BibzAppState extends State<BibzApp> with WidgetsBindingObserver {
           data: media.copyWith(textScaler: TextScaler.linear(scale)),
           // Salju Natal di semua halaman: overlay di atas Navigator
           // (tab, halaman turunan, drawer, dialog semua kebagian),
-          // tapi ringan: 28 keping, repaint ~30 fps, hanya
+          // tapi ringan: 22 keping, repaint ~24 fps, hanya
           // CustomPaint-nya sendiri yang repaint. Lihat
           // SnowfallOverlay. Berhenti saat background/reduce-motion.
           child: Stack(
@@ -498,6 +498,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   List<Map<String, dynamic>> searchResults = [];
   bool searching = false;
 
+  /// True saat Beranda sedang di-scroll atau banner sudah keluar
+  /// layar: animasi Lottie banner berhenti agar scroll tidak
+  /// berebut frame dengan 1.346 path animasi masjid. Hanya
+  /// banner yang mendengarkan, bukan seluruh Beranda.
+  final _bannerPaused = ValueNotifier<bool>(false);
+
   @override
   void initState() {
     super.initState();
@@ -573,6 +579,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _updateTimer?.cancel();
     _updateChecker.dispose();
     searchController.dispose();
+    _bannerPaused.dispose();
     super.dispose();
   }
 
@@ -924,84 +931,103 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget _homeTab(BuildContext context) {
     final last = widget.repository.store.lastRead();
     final savedCity = readSavedPrayerCity(widget.repository.store.preferences);
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        _Entrance(
-          child: _MosqueBanner(
-            active: tab == 0,
-            seasonal: widget.seasonal,
-            preferences: widget.repository.store.preferences,
-            savedCityName: savedCity?.name,
-            onOpenPrayer: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) =>
-                    PrayerSettingsScreen(repository: widget.repository),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        if (last != null)
-          Card(
-            child: ListTile(
-              leading: const CircleAvatar(child: Icon(Icons.play_arrow)),
-              title: Text('Lanjutkan Surah ${last['surah']}'),
-              subtitle: Text('Ayat ${last['ayah']}'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => _openSurah(
-                context,
-                last['surah'] as int,
-                last['ayah'] as int,
-              ),
-            ),
-          ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: searchController,
-          onSubmitted: runSearch,
-          decoration: InputDecoration(
-            hintText: 'Cari ayat lokal atau online',
-            prefixIcon: const Icon(Icons.search),
-            suffixIcon: searching
-                ? const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: WavyCircularProgress(size: 18),
-                  )
-                : IconButton(
-                    onPressed: () => runSearch(searchController.text),
-                    icon: const Icon(Icons.arrow_forward),
-                  ),
-          ),
-        ),
-        if (searchResults.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          ...searchResults
-              .take(8)
-              .map(
-                (result) => Card(
-                  child: ListTile(
-                    title: Text(
-                      'QS. ${result['surahNumber']}:${result['ayahNumber']}',
-                    ),
-                    subtitle: Text(result['translationId'] as String? ?? ''),
-                    onTap: () => _openSurah(
-                      context,
-                      result['surahNumber'] as int,
-                      result['ayahNumber'] as int,
-                    ),
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        // Banner berhenti beranimasi saat scroll aktif dan selama
+        // banner di luar layar; jalan lagi saat scroll berhenti
+        // dan banner terlihat. Nilai hanya diubah saat berganti
+        // agar tidak ada rebuild per frame scroll.
+        final offscreen = notification.metrics.pixels > 300;
+        final paused = switch (notification) {
+          ScrollStartNotification() || ScrollUpdateNotification() => true,
+          ScrollEndNotification() => offscreen,
+          _ => _bannerPaused.value,
+        };
+        if (paused != _bannerPaused.value) _bannerPaused.value = paused;
+        return false;
+      },
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          _Entrance(
+            child: ValueListenableBuilder<bool>(
+              valueListenable: _bannerPaused,
+              builder: (context, paused, _) => _MosqueBanner(
+                active: tab == 0 && !paused,
+                seasonal: widget.seasonal,
+                preferences: widget.repository.store.preferences,
+                savedCityName: savedCity?.name,
+                onOpenPrayer: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        PrayerSettingsScreen(repository: widget.repository),
                   ),
                 ),
               ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (last != null)
+            Card(
+              child: ListTile(
+                leading: const CircleAvatar(child: Icon(Icons.play_arrow)),
+                title: Text('Lanjutkan Surah ${last['surah']}'),
+                subtitle: Text('Ayat ${last['ayah']}'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _openSurah(
+                  context,
+                  last['surah'] as int,
+                  last['ayah'] as int,
+                ),
+              ),
+            ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: searchController,
+            onSubmitted: runSearch,
+            decoration: InputDecoration(
+              hintText: 'Cari ayat lokal atau online',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: searching
+                  ? const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: WavyCircularProgress(size: 18),
+                    )
+                  : IconButton(
+                      onPressed: () => runSearch(searchController.text),
+                      icon: const Icon(Icons.arrow_forward),
+                    ),
+            ),
+          ),
+          if (searchResults.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            ...searchResults
+                .take(8)
+                .map(
+                  (result) => Card(
+                    child: ListTile(
+                      title: Text(
+                        'QS. ${result['surahNumber']}:${result['ayahNumber']}',
+                      ),
+                      subtitle: Text(result['translationId'] as String? ?? ''),
+                      onTap: () => _openSurah(
+                        context,
+                        result['surahNumber'] as int,
+                        result['ayahNumber'] as int,
+                      ),
+                    ),
+                  ),
+                ),
+          ],
+          const SizedBox(height: 24),
+          Text('Surah pilihan', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          ...surahCatalog
+              .take(5)
+              .map((surah) => _surahTile(context, surah, entrance: true)),
         ],
-        const SizedBox(height: 24),
-        Text('Surah pilihan', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 8),
-        ...surahCatalog
-            .take(5)
-            .map((surah) => _surahTile(context, surah, entrance: true)),
-      ],
+      ),
     );
   }
 
@@ -1345,17 +1371,23 @@ class _MosqueBannerState extends State<_MosqueBanner>
             ),
           ),
           // Ilustrasi dibatasi tingginya dan diisolasi repaint-nya agar
-          // animasi tidak menggambar ulang seluruh layar.
+          // animasi tidak menggambar ulang seluruh layar. File user
+          // ini kompleks (1.346 path, 8.467 titik, hanya 16 properti
+          // yang benar-benar beranimasi), jadi render-nya yang
+          // diringankan: tinggi 100 dan 18 fps cukup untuk gerakan
+          // masjid/bintang yang lambat, jauh lebih sedikit path yang
+          // dirasterisasi per detik dibanding 112/24 fps, dan
+          // berhenti total saat scroll/tab lain/background.
           RepaintBoundary(
             child: SizedBox(
-              height: 112,
+              height: 100,
               child: Lottie.asset(
                 'assets/lottie/mosque_animation.json',
                 fit: BoxFit.contain,
                 alignment: Alignment.bottomCenter,
                 repeat: true,
                 animate: _animate && widget.active,
-                frameRate: const FrameRate(24),
+                frameRate: const FrameRate(18),
                 renderCache: RenderCache.drawingCommands,
                 errorBuilder: (context, error, stack) =>
                     const SizedBox.shrink(),
