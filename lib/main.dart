@@ -34,6 +34,7 @@ import 'package:crypto/crypto.dart' as crypto;
 
 part 'core/quran_data.dart';
 part 'core/appearance.dart';
+part 'core/seasonal_theme.dart';
 part 'core/diagnostics.dart';
 part 'core/error_reporter.dart';
 part 'services/adhan_catalog.dart';

@@ -996,4 +996,90 @@ void storageTests() {
       }
     },
   );
+
+  test('seasonal theme detects each moment from verified dates', () {
+    // 1 Ramadan 1446 H = 1 Mar 2025; 1 Syawal 1446 H = 31 Mar 2025
+    // (Indonesia); 10 Dzulhijjah 1446 H tabular = 7 Jun 2025.
+    expect(hijriFromGregorian(DateTime(2025, 3, 1)).toString(), '1/9/1446 H');
+    expect(
+      hijriFromGregorian(DateTime(2025, 3, 31)).toString(),
+      '1/10/1446 H',
+    );
+    expect(detectSeasonalMoment(DateTime(2025, 3, 1)), SeasonalMoment.ramadan);
+    expect(
+      detectSeasonalMoment(DateTime(2025, 3, 31)),
+      SeasonalMoment.eidFitr,
+    );
+    expect(
+      detectSeasonalMoment(DateTime(2025, 4, 2)),
+      SeasonalMoment.eidFitr,
+    );
+    expect(
+      detectSeasonalMoment(DateTime(2025, 6, 7)),
+      SeasonalMoment.eidAdha,
+    );
+    expect(
+      detectSeasonalMoment(DateTime(2026, 12, 25)),
+      SeasonalMoment.christmas,
+    );
+    expect(
+      detectSeasonalMoment(DateTime(2026, 12, 18)),
+      SeasonalMoment.friday,
+    );
+    expect(detectSeasonalMoment(DateTime(2026, 12, 22)), SeasonalMoment.none);
+  });
+
+  test('seasonal priority and toggle resolve correctly', () {
+    // Jumat saat Ramadan memakai Ramadan; Natal hari Jumat memakai Natal.
+    expect(
+      detectSeasonalMoment(DateTime(2025, 3, 7)),
+      SeasonalMoment.ramadan,
+    );
+    expect(
+      resolveSeasonalMoment(
+        DateTime(2026, 12, 25),
+        enabled: false,
+        preview: 'auto',
+      ),
+      SeasonalMoment.none,
+    );
+    expect(
+      resolveSeasonalMoment(
+        DateTime(2026, 12, 22),
+        enabled: true,
+        preview: 'christmas',
+      ),
+      SeasonalMoment.christmas,
+    );
+  });
+
+  testWidgets('seasonal snow overlay and greeting do not overflow', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: quranxTheme(
+          const QuranXAppearance(),
+          null,
+          Brightness.dark,
+          seasonal: SeasonalMoment.christmas,
+        ),
+        home: const Scaffold(
+          body: Stack(
+            children: [
+              Center(child: Text('Selamat Natal')),
+              Positioned.fill(child: SnowfallOverlay(color: Colors.white)),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Selamat Natal'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

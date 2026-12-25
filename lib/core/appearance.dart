@@ -9,6 +9,8 @@ class QuranXAppearance {
     this.showTranslation = true,
     this.showTransliteration = true,
     this.tajwidMode = false,
+    this.seasonalThemeEnabled = true,
+    this.seasonalPreview = 'auto',
   });
 
   final AppThemePreference themePreference;
@@ -18,6 +20,10 @@ class QuranXAppearance {
   final bool showTranslation;
   final bool showTransliteration;
   final bool tajwidMode;
+  final bool seasonalThemeEnabled;
+
+  /// 'auto' = deteksi realtime; nilai lain memaksa pratinjau tema.
+  final String seasonalPreview;
 
   ThemeMode get themeMode {
     switch (themePreference) {
@@ -69,6 +75,8 @@ class QuranXAppearance {
     bool? showTranslation,
     bool? showTransliteration,
     bool? tajwidMode,
+    bool? seasonalThemeEnabled,
+    String? seasonalPreview,
   }) => QuranXAppearance(
     themePreference: themePreference ?? this.themePreference,
     colorPreset: colorPreset ?? this.colorPreset,
@@ -77,6 +85,8 @@ class QuranXAppearance {
     showTranslation: showTranslation ?? this.showTranslation,
     showTransliteration: showTransliteration ?? this.showTransliteration,
     tajwidMode: tajwidMode ?? this.tajwidMode,
+    seasonalThemeEnabled: seasonalThemeEnabled ?? this.seasonalThemeEnabled,
+    seasonalPreview: seasonalPreview ?? this.seasonalPreview,
   );
 }
 
@@ -100,6 +110,9 @@ extension AppearanceStore on LocalStore {
       showTranslation: preferences.getBool('show_translation') ?? true,
       showTransliteration: preferences.getBool('show_transliteration') ?? true,
       tajwidMode: preferences.getBool('tajwid_mode') ?? false,
+      seasonalThemeEnabled:
+          preferences.getBool('seasonal_theme_enabled') ?? true,
+      seasonalPreview: preferences.getString('seasonal_preview') ?? 'auto',
     );
   }
 
@@ -112,6 +125,8 @@ extension AppearanceStore on LocalStore {
       preferences.setBool('show_translation', value.showTranslation),
       preferences.setBool('show_transliteration', value.showTransliteration),
       preferences.setBool('tajwid_mode', value.tajwidMode),
+      preferences.setBool('seasonal_theme_enabled', value.seasonalThemeEnabled),
+      preferences.setString('seasonal_preview', value.seasonalPreview),
     ]);
   }
 }
