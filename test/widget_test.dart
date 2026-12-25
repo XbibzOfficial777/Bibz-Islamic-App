@@ -1816,14 +1816,14 @@ void storageTests() {
     // Jalur Atom dipotong dengan aturan yang sama.
     final atomNotes = parseReleaseAtomNotes(
       '<feed><entry><link href="https://github.com/'
-      'XbibzOfficial777/QuranX/releases/tag/v1.8.20"/>'
-      '<content type="html">&lt;p&gt;QuranX 1.8.20&lt;/p&gt;'
-      '&lt;p&gt;• Fixed&lt;/p&gt;&lt;ul&gt;'
-      '&lt;li&gt;Ukuran APK sebenarnya&lt;/li&gt;&lt;/ul&gt;'
-      '&lt;p&gt;Unduhan&lt;/p&gt;&lt;ul&gt;'
-      '&lt;li&gt;arm64&lt;/li&gt;&lt;/ul&gt;'
-      '&lt;p&gt;What\'s Changed&lt;/p&gt;'
-      '</content></entry></feed>',
+          'XbibzOfficial777/QuranX/releases/tag/v1.8.20"/>'
+          '<content type="html">&lt;p&gt;QuranX 1.8.20&lt;/p&gt;'
+          '&lt;p&gt;• Fixed&lt;/p&gt;&lt;ul&gt;'
+          '&lt;li&gt;Ukuran APK sebenarnya&lt;/li&gt;&lt;/ul&gt;'
+          '&lt;p&gt;Unduhan&lt;/p&gt;&lt;ul&gt;'
+          '&lt;li&gt;arm64&lt;/li&gt;&lt;/ul&gt;'
+          '&lt;p&gt;What\'s Changed&lt;/p&gt;'
+          '</content></entry></feed>',
       'v1.8.20',
     );
     expect(atomNotes, contains('- Ukuran APK sebenarnya'));
