@@ -1177,12 +1177,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               Alignment.centerRight,
             ),
             onDismissed: (_) async {
+              final messenger = ScaffoldMessenger.of(context);
               final store = widget.repository.store;
               final updated = store.bookmarks()..remove(key);
               await store.setBookmarks(updated);
               if (!mounted) return;
               setState(() {});
-              ScaffoldMessenger.of(context)
+              messenger
                 ..hideCurrentSnackBar()
                 ..showSnackBar(
                   SnackBar(

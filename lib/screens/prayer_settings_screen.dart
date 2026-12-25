@@ -22,7 +22,8 @@ class PrayerSettingsScreen extends StatefulWidget {
   State<PrayerSettingsScreen> createState() => _PrayerSettingsScreenState();
 }
 
-class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
+class _PrayerSettingsScreenState extends State<PrayerSettingsScreen>
+    with WidgetsBindingObserver {
   final api = PrayerApiClient();
   final gps = GpsPrayerResolver();
   final locationController = TextEditingController();
@@ -49,6 +50,14 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
   final ValueNotifier<DateTime> nowNotifier = ValueNotifier(DateTime.now());
   Timer? countdownTimer;
   Timer? searchDebounce;
+  // Kartu "Agar adzan tidak telat" hanya tampil bila belum
+  // selesai: izin latar belakang dicek dari sistem, auto-start
+  // HyperOS tidak ada API resmi sehingga ditandai selesai
+  // setelah user membuka pengaturannya dan kembali ke app.
+  bool batteryOk = false;
+  bool autoStartDone = false;
+  bool _openedAutoStart = false;
+  bool get _adhanSetupDone => batteryOk && autoStartDone;
 
   @override
   void initState() {
@@ -72,11 +81,33 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
     countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) nowNotifier.value = DateTime.now();
     });
+    autoStartDone =
+        widget.repository.store.preferences.getBool('autostart_setup_done') ??
+        false;
+    WidgetsBinding.instance.addObserver(this);
+    _refreshBatteryStatus();
     _restoreSavedLocation();
+  }
+
+  Future<void> _refreshBatteryStatus() async {
+    final ok = await reminders.isIgnoringBatteryOptimizations();
+    if (mounted && ok != batteryOk) setState(() => batteryOk = ok);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    _refreshBatteryStatus();
+    if (_openedAutoStart) {
+      _openedAutoStart = false;
+      widget.repository.store.preferences.setBool('autostart_setup_done', true);
+      if (mounted) setState(() => autoStartDone = true);
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     countdownTimer?.cancel();
     nowNotifier.dispose();
     searchDebounce?.cancel();
@@ -710,57 +741,78 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                     icon: const Icon(Icons.volume_up_outlined),
                     label: Text(testingAdhan ? 'Mengirim…' : 'Uji audio adzan'),
                   ),
-                  const SizedBox(height: 12),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.battery_saver_outlined,
-                                color: scheme.primary,
-                              ),
-                              const SizedBox(width: 12),
-                              Text(
-                                'Agar adzan tidak telat',
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Izinkan latar belakang dan auto-start '
-                            'agar alarm adzan tepat waktu.',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              FilledButton.tonalIcon(
-                                onPressed: () => reminders
-                                    .requestIgnoreBatteryOptimizations(),
-                                icon: const Icon(Icons.bolt_outlined),
-                                label: const Text('Izinkan latar belakang'),
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: () =>
-                                    reminders.openAutoStartSettings(),
-                                icon: const Icon(Icons.restart_alt_outlined),
-                                label: const Text(
-                                  'Auto-start (Xiaomi/HyperOS)',
+                  if (!_adhanSetupDone) ...[
+                    const SizedBox(height: 12),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.battery_saver_outlined,
+                                  color: scheme.primary,
                                 ),
-                              ),
-                            ],
-                          ),
-                        ],
+                                const SizedBox(width: 12),
+                                Text(
+                                  'Agar adzan tidak telat',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Izinkan latar belakang dan auto-start '
+                              'agar alarm adzan tepat waktu.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: 12),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                FilledButton.tonalIcon(
+                                  onPressed: () => reminders
+                                      .requestIgnoreBatteryOptimizations(),
+                                  icon: const Icon(Icons.bolt_outlined),
+                                  label: const Text('Izinkan latar belakang'),
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed: () {
+                                    _openedAutoStart = true;
+                                    reminders.openAutoStartSettings();
+                                  },
+                                  icon: const Icon(Icons.restart_alt_outlined),
+                                  label: const Text(
+                                    'Auto-start (Xiaomi/HyperOS)',
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
+                  ] else ...[
+                    const SizedBox(height: 4),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () {
+                          _openedAutoStart = true;
+                          reminders.openAutoStartSettings();
+                        },
+                        icon: const Icon(Icons.restart_alt_outlined),
+                        label: const Text(
+                          'Pengaturan latar belakang & auto-start',
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ],
             ],
