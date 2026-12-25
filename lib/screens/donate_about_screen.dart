@@ -130,6 +130,44 @@ class _AboutScreenState extends State<AboutScreen> {
   late final GithubProfileService service;
   GithubProfile? profile;
   bool loading = true;
+  bool checkingUpdate = false;
+
+  /// Cek update manual: selalu memberi jawaban (ada update /
+  /// sudah terbaru / gagal + alasannya), tidak diam seperti
+  /// trigger otomatis versi lama.
+  Future<void> _checkUpdateManually() async {
+    if (checkingUpdate) return;
+    setState(() => checkingUpdate = true);
+    final preferences = widget.repository.store.preferences;
+    final checker = UpdateChecker(preferences: preferences);
+    try {
+      final update = await checker.check(force: true);
+      if (!mounted) return;
+      if (update != null) {
+        checker.markOffered(update.version);
+        final result = await showModalBottomSheet<String>(
+          context: context,
+          isScrollControlled: true,
+          showDragHandle: true,
+          builder: (context) =>
+              _UpdateSheet(update: update, preferences: preferences),
+        );
+        if (result == 'later') await checker.snooze(update.version);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              checker.lastDiagnostic ??
+                  'Sudah versi terbaru ($appVersion).',
+            ),
+          ),
+        );
+      }
+    } finally {
+      checker.dispose();
+      if (mounted) setState(() => checkingUpdate = false);
+    }
+  }
 
   @override
   void initState() {
@@ -271,6 +309,14 @@ class _AboutScreenState extends State<AboutScreen> {
                 ),
                 icon: const Icon(Icons.volunteer_activism_outlined),
                 label: const Text('Donasi via Sociabuzz'),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: checkingUpdate ? null : _checkUpdateManually,
+                icon: const Icon(Icons.system_update_outlined),
+                label: Text(
+                  checkingUpdate ? 'Mengecek update…' : 'Cek update',
+                ),
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(

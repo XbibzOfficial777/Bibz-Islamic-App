@@ -798,13 +798,14 @@ void main() {
     );
     expect(await ahead.check(), isNull);
 
-    // Versi lebih baru tetap ditawari, tapi hanya sekali per sesi.
+    // Versi lebih baru ditawari; jeda hanya setelah sheet tampil.
     final outdated = UpdateChecker(
       client: releaseClient('v1.8.8'),
       installedVersionProvider: () async => '1.8.7',
     );
     final offered = await outdated.check();
     expect(offered?.version, '1.8.8');
+    outdated.markOffered('1.8.8');
     expect(await outdated.check(), isNull);
 
     // "Nanti": versi yang sama tidak dimunculkan lagi 24 jam,
@@ -1549,18 +1550,84 @@ void storageTests() {
       now: () => now,
     );
     expect((await checker.check())?.version, '1.8.13');
-    // Ditutup tanpa "Nanti": tidak ditawari lagi seketika...
+    // check() saja tidak menghanguskan tawaran: sebelum sheet
+    // benar-benar tampil (markOffered), cek berikutnya tetap
+    // menawarkan. Ini akar bug trigger tidak muncul.
+    expect((await checker.check())?.version, '1.8.13');
+    // Sheet tampil lalu ditutup tanpa "Nanti": jeda 10 menit...
+    checker.markOffered('1.8.13');
     expect(await checker.check(), isNull);
-    // ...tapi muncul lagi setelah 30 menit (304 dari cache ETag).
-    now = now.add(const Duration(minutes: 31));
+    // ...lalu muncul lagi (304 dari cache ETag).
+    now = now.add(const Duration(minutes: 11));
     expect((await checker.check())?.version, '1.8.13');
     expect(requests, greaterThan(1));
     // Snooze 1.8.13 tidak menahan versi yang lebih baru.
     await checker.snooze('1.8.13');
     expect(await checker.check(), isNull);
     tag = 'v1.8.14';
-    await preferences.remove('update_release_etag_v1');
+    await preferences.remove('update_release_cache_v2');
     expect((await checker.check())?.version, '1.8.14');
+  });
+
+  test('updater: API rate-limit 403 fallback redirect github.com',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    var apiCalls = 0;
+    final client = http_testing.MockClient((request) async {
+      if (request.url.host == 'api.github.com') {
+        apiCalls++;
+        return http.Response('rate limited', 403, headers: {
+          'x-ratelimit-reset':
+              '${DateTime(2026, 12, 25, 16).millisecondsSinceEpoch ~/ 1000}',
+        });
+      }
+      return http.Response('', 302, headers: {
+        'location':
+            'https://github.com/XbibzOfficial777/QuranX/releases/tag/v1.8.16',
+      });
+    });
+    final checker = UpdateChecker(
+      client: client,
+      installedVersionProvider: () async => '1.8.14',
+      preferences: preferences,
+      now: () => DateTime(2026, 12, 25, 15),
+    );
+    final offer = await checker.check();
+    expect(offer?.version, '1.8.16');
+    expect(
+      offer?.assets.map((a) => a.name),
+      contains('quranx-arm64-release.apk'),
+    );
+    expect(checker.lastDiagnostic, contains('redirect'));
+    // API sedang dijeda: cek berikutnya tidak membakar kuota API.
+    checker.markOffered('1.8.16');
+    await checker.check(force: true);
+    expect(apiCalls, 1);
+  });
+
+  test('updater: 304 tanpa body cache diulang tanpa syarat', () async {
+    SharedPreferences.setMockInitialValues({
+      'update_release_cache_v2': '{"etag":"\"e1\"","body":null}',
+    });
+    final preferences = await SharedPreferences.getInstance();
+    final client = http_testing.MockClient((request) async {
+      if (request.headers['if-none-match'] == '"e1"') {
+        return http.Response('', 304);
+      }
+      return http.Response(
+        '{"tag_name":"v1.8.16","html_url":"https://example.test",'
+        '"body":"x","assets":[]}',
+        200,
+        headers: {'etag': '"e2"'},
+      );
+    });
+    final checker = UpdateChecker(
+      client: client,
+      installedVersionProvider: () async => '1.8.15',
+      preferences: preferences,
+    );
+    expect((await checker.check())?.version, '1.8.16');
   });
 
   testWidgets('page curl mushaf: drag membalik halaman', (tester) async {

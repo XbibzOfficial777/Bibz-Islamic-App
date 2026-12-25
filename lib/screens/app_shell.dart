@@ -68,6 +68,14 @@ class _BibzAppState extends State<BibzApp> with WidgetsBindingObserver {
   final _themeCache = <String, ThemeData>{};
   late final AudioController audio;
   late final NetworkMonitor network;
+
+  /// Trigger update hidup di level app (bukan HomeScreen) dengan
+  /// navigator global: tawaran tampil di layar mana pun user berada
+  /// (Beranda, Tentang, reader), bukan hanya saat HomeScreen aktif.
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  late final UpdateChecker _updateChecker;
+  Timer? _updateTimer;
+  bool _updateSheetOpen = false;
   late final BackgroundDownloadCoordinator downloads;
   late final bool ownsDownloads;
 
@@ -83,6 +91,18 @@ class _BibzAppState extends State<BibzApp> with WidgetsBindingObserver {
     ownsDownloads = widget.downloads == null;
     downloads =
         widget.downloads ?? BackgroundDownloadCoordinator(widget.repository);
+    _updateChecker = UpdateChecker(
+      preferences: widget.repository.store.preferences,
+    );
+    // Trigger update realtime: cek saat app terbuka, berkala tiap
+    // 2 menit (conditional ETag + fallback redirect anti
+    // rate-limit), dan setiap kembali ke foreground.
+    unawaited(_cleanupDownloadedUpdates());
+    unawaited(_checkForUpdate());
+    _updateTimer = Timer.periodic(
+      const Duration(minutes: 2),
+      (_) => unawaited(_checkForUpdate()),
+    );
   }
 
   SeasonalState _resolveSeasonal() => resolveSeasonalState(
@@ -125,12 +145,55 @@ class _BibzAppState extends State<BibzApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refreshSeasonal();
+    if (state == AppLifecycleState.resumed) {
+      _refreshSeasonal();
+      // Kembali ke foreground (termasuk dari installer): bersihkan
+      // APK yang sudah terpasang dan cek update saat itu juga,
+      // timer berkala tidak jalan saat proses ditidurkan HyperOS.
+      unawaited(_cleanupDownloadedUpdates());
+      unawaited(_checkForUpdate());
+    }
+  }
+
+  Future<void> _cleanupDownloadedUpdates() async {
+    try {
+      await UpdateDownloader(preferences: widget.repository.store.preferences)
+          .cleanupInstalledUpdates();
+    } catch (_) {
+      // Cleanup tidak boleh mengganggu app.
+    }
+  }
+
+  Future<void> _checkForUpdate() async {
+    final update = await _updateChecker.check();
+    if (update == null || _updateSheetOpen) return;
+    final context = _navigatorKey.currentContext;
+    if (context == null || !context.mounted) return;
+    _updateSheetOpen = true;
+    // Ditandai sudah ditawari hanya sekarang, saat sheet benar-
+    // benar akan tampil; bukan di dalam check().
+    _updateChecker.markOffered(update.version);
+    try {
+      final result = await showModalBottomSheet<String>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (context) => _UpdateSheet(
+          update: update,
+          preferences: widget.repository.store.preferences,
+        ),
+      );
+      if (result == 'later') await _updateChecker.snooze(update.version);
+    } finally {
+      _updateSheetOpen = false;
+    }
   }
 
   @override
   void dispose() {
     _seasonalTimer?.cancel();
+    _updateTimer?.cancel();
+    _updateChecker.dispose();
     WidgetsBinding.instance.removeObserver(this);
     audio.dispose();
     network.dispose();
@@ -167,6 +230,7 @@ class _BibzAppState extends State<BibzApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) => DynamicColorBuilder(
     builder: (lightDynamic, darkDynamic) => MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'QuranX',
       debugShowCheckedModeBanner: false,
       themeMode: appearance.themeMode,
@@ -481,10 +545,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
-  late final UpdateChecker _updateChecker;
-  Timer? _updateTimer;
-  bool _updateDialogOpen = false;
+class _HomeScreenState extends State<HomeScreen> {
   int tab = 0;
   int _previousTab = 0;
 
@@ -514,63 +575,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    _updateChecker = UpdateChecker(
-      preferences: widget.repository.store.preferences,
-    );
-    WidgetsBinding.instance.addObserver(this);
-    // Trigger update realtime: cek saat app terbuka, berkala
-    // tiap 2 menit (conditional ETag, ringan), dan setiap
-    // kembali ke foreground — tanpa perlu tutup-buka aplikasi.
-    // Interval 15 menit lama membuat rilis yang baru terbit
-    // terasa tidak ke-trigger.
-    unawaited(_cleanupDownloadedUpdates());
-    unawaited(_checkForUpdate());
-    _updateTimer = Timer.periodic(
-      const Duration(minutes: 2),
-      (_) => unawaited(_checkForUpdate()),
-    );
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      // Setelah kembali dari installer, APK yang versinya sudah
-      // terpasang dibersihkan agar tidak memenuhi memori.
-      unawaited(_cleanupDownloadedUpdates());
-      unawaited(_checkForUpdate());
-    }
-  }
-
-  Future<void> _cleanupDownloadedUpdates() async {
-    try {
-      await UpdateDownloader(preferences: widget.repository.store.preferences)
-          .cleanupInstalledUpdates();
-    } catch (_) {
-      // Cleanup tidak boleh mengganggu app.
-    }
-  }
-
-  Future<void> _checkForUpdate() async {
-    final update = await _updateChecker.check();
-    if (update == null || !mounted || _updateDialogOpen) return;
-    _updateDialogOpen = true;
-    try {
-      final result = await showModalBottomSheet<String>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (context) => _UpdateSheet(
-          update: update,
-          preferences: widget.repository.store.preferences,
-        ),
-      );
-      // "Nanti": jangan munculkan sheet versi yang sama lagi
-      // selama 24 jam, termasuk cek berkala dan saat resume.
-      if (result == 'later') await _updateChecker.snooze(update.version);
-    } finally {
-      _updateDialogOpen = false;
-    }
-  }
 
   @override
   void didUpdateWidget(HomeScreen oldWidget) {
@@ -584,9 +590,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _updateTimer?.cancel();
-    _updateChecker.dispose();
     searchController.dispose();
     _bannerPaused.dispose();
     super.dispose();
