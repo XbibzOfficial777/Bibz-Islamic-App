@@ -85,7 +85,9 @@ Build release resmi ditandatangani melalui GitHub Actions; lihat
 
 Flutter dan Dart, Material 3 dengan dynamic color, just_audio untuk
 audio ayat dan adzan, data surah dari Bibz Islamic API dengan cache
-lokal tervalidasi, cuaca Open-Meteo, dan data gempa BMKG.
+lokal tervalidasi, cuaca Open-Meteo dengan animasi
+[Meteocons](https://github.com/basmilius/meteocons) karya Bas
+Milius (MIT), dan data gempa BMKG.
 
 ## Kontribusi
 

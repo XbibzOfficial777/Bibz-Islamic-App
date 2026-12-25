@@ -87,7 +87,9 @@ Official release builds are signed through GitHub Actions; see the
 
 Flutter and Dart, Material 3 with dynamic color, just_audio for ayah
 and adhan audio, surah data from the Bibz Islamic API with a validated
-local cache, Open-Meteo weather, and BMKG earthquake data.
+local cache, Open-Meteo weather with animated
+[Meteocons](https://github.com/basmilius/meteocons) icons by Bas
+Milius (MIT), and BMKG earthquake data.
 
 ## Contributing
 

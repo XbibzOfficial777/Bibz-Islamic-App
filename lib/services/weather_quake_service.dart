@@ -15,6 +15,7 @@ class WeatherInfo {
     required this.humidity,
     required this.windSpeed,
     required this.weatherCode,
+    required this.isDay,
     required this.daily,
   });
 
@@ -26,6 +27,9 @@ class WeatherInfo {
   final int humidity;
   final double windSpeed;
   final int weatherCode;
+
+  /// Siang/malam dari Open-Meteo (`is_day`), untuk aset animasi.
+  final bool isDay;
   final List<({String date, int code, double max, double min})> daily;
 
   String get condition => weatherConditionLabel(weatherCode);
@@ -49,21 +53,25 @@ String weatherConditionLabel(int code) {
     case 55:
       return 'Gerimis';
     case 61:
+      return 'Hujan ringan';
     case 63:
+      return 'Hujan sedang';
     case 65:
-      return 'Hujan';
+      return 'Hujan lebat';
     case 66:
     case 67:
-      return 'Hujan es ringan';
+      return 'Hujan beku';
     case 71:
-    case 73:
-    case 75:
     case 77:
+      return 'Salju ringan';
+    case 73:
       return 'Salju';
+    case 75:
+      return 'Salju lebat';
     case 80:
     case 81:
     case 82:
-      return 'Hujan deras sesaat';
+      return 'Hujan sesaat';
     case 85:
     case 86:
       return 'Hujan salju';
@@ -105,6 +113,67 @@ IconData weatherConditionIcon(int code) {
       return Icons.thunderstorm_outlined;
     default:
       return Icons.cloud_outlined;
+  }
+}
+
+/// Aset animasi Lottie Meteocons (MIT, Bas Milius) per kode WMO
+/// Open-Meteo + siang/malam. Angin kencang (>= 40 km/j) pada cuaca
+/// tanpa presipitasi memakai animasi angin.
+String weatherAnimationAsset(
+  int code, {
+  bool isDay = true,
+  double windSpeed = 0,
+}) {
+  const base = 'assets/lottie/weather';
+  if (windSpeed >= 40 && code <= 3) return '$base/wind.json';
+  switch (code) {
+    case 0:
+      return isDay ? '$base/clear-day.json' : '$base/clear-night.json';
+    case 1:
+    case 2:
+      return isDay
+          ? '$base/partly-cloudy-day.json'
+          : '$base/partly-cloudy-night.json';
+    case 3:
+      return '$base/overcast.json';
+    case 45:
+    case 48:
+      return isDay ? '$base/fog-day.json' : '$base/fog-night.json';
+    case 51:
+    case 53:
+    case 55:
+      return '$base/drizzle.json';
+    case 56:
+    case 57:
+      return '$base/sleet.json';
+    case 66:
+    case 67:
+      return '$base/hail.json';
+    case 61:
+    case 80:
+      return '$base/partly-cloudy-day-rain.json';
+    case 63:
+    case 81:
+      return '$base/rain.json';
+    case 65:
+    case 82:
+      return '$base/extreme-rain.json';
+    case 71:
+    case 77:
+    case 85:
+      return '$base/partly-cloudy-day-snow.json';
+    case 73:
+      return '$base/snow.json';
+    case 75:
+    case 86:
+      return '$base/extreme-snow.json';
+    case 95:
+      return '$base/thunderstorms.json';
+    case 96:
+    case 99:
+      return '$base/thunderstorms-extreme-rain.json';
+    default:
+      return '$base/overcast.json';
   }
 }
 
@@ -206,7 +275,7 @@ class WeatherQuakeService {
     final uri = Uri.parse(
       'https://api.open-meteo.com/v1/forecast'
       '?latitude=${location.lat}&longitude=${location.lon}'
-      '&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m'
+      '&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,is_day'
       '&daily=weather_code,temperature_2m_max,temperature_2m_min'
       '&timezone=auto&forecast_days=5',
     );
@@ -230,6 +299,7 @@ class WeatherQuakeService {
       humidity: (current['relative_humidity_2m'] as num).toInt(),
       windSpeed: (current['wind_speed_10m'] as num).toDouble(),
       weatherCode: (current['weather_code'] as num).toInt(),
+      isDay: (current['is_day'] as num?)?.toInt() != 0,
       daily: [
         for (var i = 0; i < dates.length; i++)
           (

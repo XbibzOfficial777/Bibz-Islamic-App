@@ -1,5 +1,11 @@
 part of '../main.dart';
 
+/// Font Arab terbundel (Amiri, OFL) agar glyph khusus Quran
+/// seperti penanda ayat ornamental U+FD3E/U+FD3F, tanda waqaf,
+/// dan karakter Uthmani selalu ter-render, tidak jadi kotak
+/// tofu seperti font sistem di sebagian perangkat.
+const arabicFontFamily = 'Amiri';
+
 const apiBaseUrl = 'https://bibzislamicc.vercel.app/api/v1';
 
 class SurahSummary {

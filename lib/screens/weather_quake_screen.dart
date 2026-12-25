@@ -119,7 +119,8 @@ class _WeatherQuakeScreenState extends State<WeatherQuakeScreen> {
                 ],
                 const SizedBox(height: 12),
                 Text(
-                  'Sumber: Open-Meteo (cuaca) dan data terbuka BMKG '
+                  'Sumber: Open-Meteo (cuaca), animasi Meteocons '
+                  '(MIT, Bas Milius), dan data terbuka BMKG '
                   '(gempa). Info gempa adalah kejadian terkini yang '
                   'sudah terjadi, bukan prediksi.',
                   style: Theme.of(context).textTheme.bodySmall,
@@ -158,7 +159,12 @@ class _WeatherQuakeScreenState extends State<WeatherQuakeScreen> {
             else ...[
               Row(
                 children: [
-                  Icon(value.icon, size: 56, color: scheme.primary),
+                  WeatherAnimation(
+                    code: value.weatherCode,
+                    isDay: value.isDay,
+                    windSpeed: value.windSpeed,
+                    size: 72,
+                  ),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Column(
@@ -227,10 +233,7 @@ class _WeatherQuakeScreenState extends State<WeatherQuakeScreen> {
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                               const SizedBox(height: 8),
-                              Icon(
-                                weatherConditionIcon(day.code),
-                                color: scheme.primary,
-                              ),
+                              WeatherAnimation(code: day.code, size: 40),
                               const SizedBox(height: 8),
                               Text(
                                 weatherConditionLabel(day.code),
@@ -390,4 +393,79 @@ class _WeatherQuakeScreenState extends State<WeatherQuakeScreen> {
       ),
     ],
   );
+}
+
+/// Animasi cuaca Lottie (Meteocons, MIT) yang ringan: render
+/// dibatasi ukurannya, 24 fps, repaint terisolasi, berhenti saat
+/// app background atau reduce-motion (frame diam), dan jatuh ke
+/// ikon lama bila aset gagal dimuat.
+class WeatherAnimation extends StatefulWidget {
+  const WeatherAnimation({
+    super.key,
+    required this.code,
+    this.isDay = true,
+    this.windSpeed = 0,
+    this.size = 56,
+  });
+
+  final int code;
+  final bool isDay;
+  final double windSpeed;
+  final double size;
+
+  @override
+  State<WeatherAnimation> createState() => _WeatherAnimationState();
+}
+
+class _WeatherAnimationState extends State<WeatherAnimation>
+    with WidgetsBindingObserver {
+  bool _foreground = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final foreground = state == AppLifecycleState.resumed;
+    if (foreground != _foreground && mounted) {
+      setState(() => _foreground = foreground);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return RepaintBoundary(
+      child: SizedBox(
+        width: widget.size,
+        height: widget.size,
+        child: Lottie.asset(
+          weatherAnimationAsset(
+            widget.code,
+            isDay: widget.isDay,
+            windSpeed: widget.windSpeed,
+          ),
+          fit: BoxFit.contain,
+          repeat: true,
+          animate: _foreground && !reduceMotion,
+          frameRate: const FrameRate(24),
+          renderCache: RenderCache.drawingCommands,
+          errorBuilder: (context, error, stack) => Icon(
+            weatherConditionIcon(widget.code),
+            size: widget.size * 0.8,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+        ),
+      ),
+    );
+  }
 }

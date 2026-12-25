@@ -626,6 +626,8 @@ class PrayerReminderService {
 
   static String _displayName(String name) {
     switch (name) {
+      case 'imsak':
+        return 'Imsak';
       case 'subuh':
         return 'Subuh';
       case 'dzuhur':

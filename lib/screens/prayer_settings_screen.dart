@@ -8,6 +8,11 @@ const _notificationPrayerNames = <String>[
   'isya',
 ];
 
+/// Baris jadwal yang ditampilkan: Imsak (dari data Kemenag yang
+/// sama) sebelum Subuh, lalu lima sholat wajib. Imsak hanya
+/// penanda awal puasa, tidak ikut countdown/adzan.
+const scheduleDisplayNames = <String>['imsak', ..._notificationPrayerNames];
+
 class PrayerSettingsScreen extends StatefulWidget {
   const PrayerSettingsScreen({super.key, required this.repository});
 
@@ -676,7 +681,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen> {
                       builder: (context, now, _) {
                         final next = findNextPrayer(schedule!, now)?.name;
                         return Column(
-                          children: _notificationPrayerNames
+                          children: scheduleDisplayNames
                               .map(
                                 (name) => _PrayerTimeRow(
                                   name: name,
