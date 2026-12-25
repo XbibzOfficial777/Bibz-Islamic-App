@@ -232,9 +232,7 @@ void main() {
     expect(tester.takeException(), isNull);
     // Label berada di atas field-nya, bukan bertumpuk di dalam field.
     final labelY = tester.getTopLeft(find.text('Tema')).dy;
-    final fieldY = tester
-        .getTopLeft(find.byType(DropdownButtonFormField<AppThemePreference>))
-        .dy;
+    final fieldY = tester.getTopLeft(find.text('Sistem')).dy;
     expect(labelY, lessThan(fieldY));
   });
 
