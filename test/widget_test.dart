@@ -1447,7 +1447,15 @@ void storageTests() {
     );
     await tester.pumpAndSettle();
     // Ketuk ayat di halaman mushaf membuka sheet detail.
-    await tester.tapAt(const Offset(180, 320));
+    expect(find.textContaining('Halaman 1/'), findsWidgets);
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(PageTurnView),
+            matching: find.byType(InkWell),
+          )
+          .first,
+    );
     await tester.pumpAndSettle();
     expect(find.text('QS. 3:7'), findsOneWidget);
     // Tombol aksi terlihat tanpa scroll, di dalam layar 360x640.
