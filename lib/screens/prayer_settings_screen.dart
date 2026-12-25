@@ -370,7 +370,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Pengingat adzan disesuaikan dengan lokasi baru.'),
+            content: Text('Pengingat adzan diperbarui.'),
           ),
         );
       }
@@ -400,7 +400,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen>
       if (mounted) {
         setState(() {
           previewingVoiceId = null;
-          error = 'Pratinjau nada gagal diputar. Periksa koneksi internet.';
+          error = 'Pratinjau nada gagal diputar.';
           errorSource = value;
         });
       }
@@ -758,12 +758,6 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen>
                                       .titleMedium,
                                 ),
                               ],
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Izinkan latar belakang dan auto-start '
-                              'agar alarm adzan tepat waktu.',
-                              style: Theme.of(context).textTheme.bodySmall,
                             ),
                             const SizedBox(height: 12),
                             Wrap(

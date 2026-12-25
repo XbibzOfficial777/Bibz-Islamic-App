@@ -354,8 +354,7 @@ class _WeatherQuakeScreenState extends State<WeatherQuakeScreen> {
                     errorBuilder: (context, error, stack) => Padding(
                       padding: const EdgeInsets.all(16),
                       child: Text(
-                        'Gambar shakemap belum dapat dimuat. '
-                        'Detail gempa di atas tetap dari BMKG.',
+                        'Gambar shakemap belum dapat dimuat.',
                         style: TextStyle(color: scheme.onSurfaceVariant),
                       ),
                     ),

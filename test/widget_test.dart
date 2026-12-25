@@ -1837,14 +1837,16 @@ void storageTests() {
     // Geser hapus QS. 10:29.
     await tester.drag(find.text('QS. 10:29'), const Offset(-500, 0));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('QS. 10:29'), findsNothing);
     expect(preferences.getStringList('bookmarks'), ['10:28']);
     expect(find.text('Urungkan'), findsOneWidget);
     // Tap Urungkan: item harus kembali ke daftar dan tersimpan.
     await tester.tap(find.text('Urungkan'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('QS. 10:29'), findsOneWidget);
     expect(
       preferences.getStringList('bookmarks'),

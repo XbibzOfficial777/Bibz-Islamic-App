@@ -613,7 +613,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: const Text(
-              'Pencarian tidak tersedia. Detail tersimpan di Log kesalahan.',
+              'Pencarian tidak tersedia.',
             ),
             action: SnackBarAction(
               label: 'Lihat',
@@ -807,7 +807,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       vertical: 8,
                     ),
                     child: const Text(
-                      'Offline. Hanya data yang sudah diunduh yang tersedia.',
+                      'Offline. Data terunduh saja.',
                     ),
                   ),
           ),

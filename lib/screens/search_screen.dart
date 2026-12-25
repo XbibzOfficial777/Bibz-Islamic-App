@@ -83,7 +83,7 @@ class _SearchScreenState extends State<SearchScreen> {
         }
         nextResults = widget.repository.searchJuz(juz);
         if (nextResults.isEmpty) {
-          nextError = 'Metadata Juz belum tersedia pada data yang tersimpan.';
+          nextError = 'Metadata Juz belum tersedia.';
         }
       } else {
         nextResults = widget.repository.searchSurah(normalized);
@@ -233,7 +233,7 @@ class _SearchScreenState extends State<SearchScreen> {
         (query.isEmpty
             ? (mode == 'juz'
                   ? 'Ketik nomor Juz 1 sampai 30.'
-                  : 'Ketik nama atau nomor surah, atau kata kunci ayat.')
+                  : 'Nama/nomor surah atau kata kunci ayat.')
             : 'Tidak ditemukan untuk "$query".');
     return Center(
       child: Padding(
