@@ -152,8 +152,7 @@ class _BibzAppState extends State<BibzApp> with WidgetsBindingObserver {
         final isDark = switch (appearance.themeMode) {
           ThemeMode.dark => true,
           ThemeMode.light => false,
-          ThemeMode.system =>
-            media.platformBrightness == Brightness.dark,
+          ThemeMode.system => media.platformBrightness == Brightness.dark,
         };
         return MediaQuery(
           data: media.copyWith(textScaler: TextScaler.linear(scale)),
@@ -163,9 +162,7 @@ class _BibzAppState extends State<BibzApp> with WidgetsBindingObserver {
               if (seasonalMoment == SeasonalMoment.christmas)
                 Positioned.fill(
                   child: SnowfallOverlay(
-                    color: isDark
-                        ? Colors.white
-                        : const Color(0xff38bdf8),
+                    color: isDark ? Colors.white : const Color(0xff38bdf8),
                   ),
                 ),
             ],
@@ -829,9 +826,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           Card(
             child: ListTile(
               leading: CircleAvatar(
-                backgroundColor: Theme.of(
-                  context,
-                ).colorScheme.primaryContainer,
+                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
                 child: Icon(
                   widget.seasonalMoment.icon,
                   color: Theme.of(context).colorScheme.onPrimaryContainer,

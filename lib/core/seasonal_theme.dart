@@ -69,9 +69,11 @@ class HijriDateParts {
 /// Konversi Masehi -> Hijriah tabular (offline, tanpa dependensi).
 HijriDateParts hijriFromGregorian(DateTime date) {
   final ordinal =
-      DateTime.utc(date.year, date.month, date.day)
-          .difference(DateTime.utc(1, 1, 1))
-          .inDays +
+      DateTime.utc(
+        date.year,
+        date.month,
+        date.day,
+      ).difference(DateTime.utc(1, 1, 1)).inDays +
       1;
   const epoch = 227015; // 1 Muharram 1 H dalam nomor hari Rata Die.
   int yearStart(int year) => epoch + (year - 1) * 354 + (3 + 11 * year) ~/ 30;

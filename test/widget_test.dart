@@ -1001,40 +1001,22 @@ void storageTests() {
     // 1 Ramadan 1446 H = 1 Mar 2025; 1 Syawal 1446 H = 31 Mar 2025
     // (Indonesia); 10 Dzulhijjah 1446 H tabular = 7 Jun 2025.
     expect(hijriFromGregorian(DateTime(2025, 3, 1)).toString(), '1/9/1446 H');
-    expect(
-      hijriFromGregorian(DateTime(2025, 3, 31)).toString(),
-      '1/10/1446 H',
-    );
+    expect(hijriFromGregorian(DateTime(2025, 3, 31)).toString(), '1/10/1446 H');
     expect(detectSeasonalMoment(DateTime(2025, 3, 1)), SeasonalMoment.ramadan);
-    expect(
-      detectSeasonalMoment(DateTime(2025, 3, 31)),
-      SeasonalMoment.eidFitr,
-    );
-    expect(
-      detectSeasonalMoment(DateTime(2025, 4, 2)),
-      SeasonalMoment.eidFitr,
-    );
-    expect(
-      detectSeasonalMoment(DateTime(2025, 6, 7)),
-      SeasonalMoment.eidAdha,
-    );
+    expect(detectSeasonalMoment(DateTime(2025, 3, 31)), SeasonalMoment.eidFitr);
+    expect(detectSeasonalMoment(DateTime(2025, 4, 2)), SeasonalMoment.eidFitr);
+    expect(detectSeasonalMoment(DateTime(2025, 6, 7)), SeasonalMoment.eidAdha);
     expect(
       detectSeasonalMoment(DateTime(2026, 12, 25)),
       SeasonalMoment.christmas,
     );
-    expect(
-      detectSeasonalMoment(DateTime(2026, 12, 18)),
-      SeasonalMoment.friday,
-    );
+    expect(detectSeasonalMoment(DateTime(2026, 12, 18)), SeasonalMoment.friday);
     expect(detectSeasonalMoment(DateTime(2026, 12, 22)), SeasonalMoment.none);
   });
 
   test('seasonal priority and toggle resolve correctly', () {
     // Jumat saat Ramadan memakai Ramadan; Natal hari Jumat memakai Natal.
-    expect(
-      detectSeasonalMoment(DateTime(2025, 3, 7)),
-      SeasonalMoment.ramadan,
-    );
+    expect(detectSeasonalMoment(DateTime(2025, 3, 7)), SeasonalMoment.ramadan);
     expect(
       resolveSeasonalMoment(
         DateTime(2026, 12, 25),

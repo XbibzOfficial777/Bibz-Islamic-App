@@ -147,14 +147,8 @@ class AppearanceSettingsCard extends StatelessWidget {
                 ),
                 DropdownMenuItem(value: 'friday', child: Text('Jumat')),
                 DropdownMenuItem(value: 'ramadan', child: Text('Ramadan')),
-                DropdownMenuItem(
-                  value: 'eid_fitr',
-                  child: Text('Idul Fitri'),
-                ),
-                DropdownMenuItem(
-                  value: 'eid_adha',
-                  child: Text('Idul Adha'),
-                ),
+                DropdownMenuItem(value: 'eid_fitr', child: Text('Idul Fitri')),
+                DropdownMenuItem(value: 'eid_adha', child: Text('Idul Adha')),
                 DropdownMenuItem(
                   value: 'christmas',
                   child: Text('Natal (salju)'),
