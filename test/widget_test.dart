@@ -1787,24 +1787,24 @@ void storageTests() {
     // Fixture body Release v1.8.20 asli, termasuk ekor Unduhan +
     // What's Changed otomatis GitHub seperti screenshot user:
     // sheet dulu menampilkan ekor itu, bukan daftar Fixed.
-    const body = '''
-QuranX 1.8.20
-
-• Fixed
-- Sheet update sekarang menampilkan changelog sebenarnya di dalam app: apa yang di-fix dan fitur baru, bisa di-scroll, tidak lagi menyuruh user membuka halaman GitHub Release
-- Ukuran APK di sheet update menampilkan ukuran sebenarnya, tidak lagi 0.0 MB
-
-Unduhan
-- arm64 — HP modern (kebanyakan perangkat)
-- armv7 — HP 32-bit lama
-- x86_64 — emulator
-- universal — semua arsitektur dalam satu berkas
-
-Verifikasi berkas dengan `SHA256SUMS.txt`.
-
-## What's Changed
-* QuranX 1.8.20: changelog asli di sheet update by @XbibzOfficial777 in https://github.com/XbibzOfficial777/QuranX/pull/19
-''';
+    final body = [
+      'QuranX 1.8.20',
+      '',
+      '• Fixed',
+      '- Sheet update sekarang menampilkan changelog sebenarnya di dalam app: apa yang di-fix dan fitur baru, bisa di-scroll, tidak lagi menyuruh user membuka halaman GitHub Release',
+      '- Ukuran APK di sheet update menampilkan ukuran sebenarnya, tidak lagi 0.0 MB',
+      '',
+      'Unduhan',
+      '- arm64 — HP modern (kebanyakan perangkat)',
+      '- armv7 — HP 32-bit lama',
+      '- x86_64 — emulator',
+      '- universal — semua arsitektur dalam satu berkas',
+      '',
+      'Verifikasi berkas dengan `SHA256SUMS.txt`.',
+      '',
+      '## What\'s Changed',
+      '* QuranX 1.8.20: changelog asli di sheet update by @XbibzOfficial777 in https://github.com/XbibzOfficial777/QuranX/pull/19',
+    ].join('\n');
     final notes = cleanReleaseNotes(body);
     expect(notes, contains('QuranX 1.8.20'));
     expect(notes, contains('• Fixed'));
