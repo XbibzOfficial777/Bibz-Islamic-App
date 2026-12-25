@@ -554,7 +554,7 @@ class _HomeScreenState extends State<HomeScreen> {
   /// di-layout bersamaan walau tidak terlihat.
   final _visitedTabs = <int>{0};
 
-  /// Cache widget tab Quran/Bookmark/Pengaturan: tanpa ini, tiap
+  /// Cache widget tab Quran/Pengaturan: tanpa ini, tiap
   /// rebuild HomeScreen (ketik pencarian, ganti tab, jaringan)
   /// membangun ulang semua tab yang pernah dibuka. Widget yang
   /// identik dilewati Flutter; tema tetap memperbarui lewat
@@ -888,18 +888,21 @@ class _HomeScreenState extends State<HomeScreen> {
       _tabCacheBrightness = brightness;
       _tabCache.clear();
     }
-    // Beranda tidak di-cache (pencarian/terakhir dibaca berubah);
-    // tab lain memakai widget identik dari cache.
-    final content = i == 0
-        ? _homeTab(context)
-        : _tabCache.putIfAbsent(
-            i,
-            () => switch (i) {
-              1 => _quranTab(context),
-              2 => _bookmarksTab(context),
-              _ => _settingsTab(context),
-            },
-          );
+    // Beranda dan Bookmark tidak di-cache: isinya berubah dari
+    // aksi user (pencarian/terakhir dibaca; geser hapus bookmark
+    // dan Urungkan). Widget cache yang identik dilewati Flutter,
+    // jadi setState setelah Urungkan tidak membangun ulang daftar
+    // dan Dismissible yang sudah terbuang tetap hilang (bug
+    // 1.8.15-1.8.18: tap Urungkan tidak mengembalikan bookmark).
+    // Tab lain memakai widget identik dari cache.
+    final content = switch (i) {
+      0 => _homeTab(context),
+      2 => _bookmarksTab(context),
+      _ => _tabCache.putIfAbsent(
+        i,
+        () => i == 1 ? _quranTab(context) : _settingsTab(context),
+      ),
+    };
     if (tab != i) return content;
     return TweenAnimationBuilder<double>(
       key: ValueKey('tab-fade-$i'),
