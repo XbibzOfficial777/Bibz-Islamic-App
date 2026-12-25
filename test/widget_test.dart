@@ -1587,11 +1587,7 @@ void storageTests() {
     await tester.pumpAndSettle();
     expect(find.text('Halaman 0'), findsOneWidget);
     // Geser dari kiri ke kanan (RTL mushaf, jilid kanan).
-    await tester.fling(
-      find.byType(PageTurnView),
-      const Offset(500, 0),
-      1200,
-    );
+    await tester.fling(find.byType(PageTurnView), const Offset(500, 0), 1200);
     await tester.pumpAndSettle();
     expect(page, 1);
     controller.dispose();

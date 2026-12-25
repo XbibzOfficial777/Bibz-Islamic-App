@@ -1109,10 +1109,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ),
   );
 
-  Widget _bookmarkDeleteBackground(
-    BuildContext context,
-    Alignment alignment,
-  ) {
+  Widget _bookmarkDeleteBackground(BuildContext context, Alignment alignment) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 4),
@@ -1171,7 +1168,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           return Dismissible(
             key: ValueKey('bookmark-$key'),
             direction: DismissDirection.horizontal,
-            background: _bookmarkDeleteBackground(context, Alignment.centerLeft),
+            background: _bookmarkDeleteBackground(
+              context,
+              Alignment.centerLeft,
+            ),
             secondaryBackground: _bookmarkDeleteBackground(
               context,
               Alignment.centerRight,
@@ -1203,11 +1203,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             child: ListTile(
               leading: const Icon(Icons.bookmark),
               title: Text('QS. ${parts[0]}:${parts[1]}'),
-              onTap: () => _openSurah(
-                context,
-                int.parse(parts[0]),
-                int.parse(parts[1]),
-              ),
+              onTap: () =>
+                  _openSurah(context, int.parse(parts[0]), int.parse(parts[1])),
             ),
           );
         }),
