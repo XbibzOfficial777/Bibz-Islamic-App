@@ -525,8 +525,9 @@ class _CalendarSheetState extends State<CalendarSheet> {
                             ),
                         itemCount: leadingBlanks + daysInMonth,
                         itemBuilder: (context, index) {
-                          if (index < leadingBlanks)
+                          if (index < leadingBlanks) {
                             return const SizedBox.shrink();
+                          }
                           final day = index - leadingBlanks + 1;
                           final date = DateTime(_month.year, _month.month, day);
                           final isToday =
