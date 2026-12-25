@@ -1,7 +1,7 @@
 name: quranx
 description: "Bibz Islamic — offline-first Quran application"
 publish_to: "none"
-version: 1.8.14+19
+version: 1.8.15+20
 
 environment:
   sdk: ">=3.14.0 <4.0.0"
@@ -29,6 +29,7 @@ dependencies:
   # 1.8.1 = lini terakhir berbasis material.dart; 2.x mewajibkan
   # migrasi package material_ui terpisah.
   dynamic_color: ^1.8.1
+  page_turn_animation: ^1.1.1
   lottie: ^3.8.2
   webview_flutter: ^4.14.1
   flutter_markdown_plus: ^1.1.0
