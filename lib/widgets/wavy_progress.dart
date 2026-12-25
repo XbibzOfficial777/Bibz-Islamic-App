@@ -71,15 +71,14 @@ class _WavyLinearProgressState extends _WavyProgressState<WavyLinearProgress> {
       child: SizedBox(
         height: 12,
         width: double.infinity,
-        child: AnimatedBuilder(
-          animation: controller,
-          builder: (context, _) => CustomPaint(
-            painter: _WavyLinearPainter(
-              value: widget.value?.clamp(0.0, 1.0),
-              phase: controller.value,
-              color: widget.color ?? scheme.primary,
-              trackColor: scheme.surfaceContainerHighest,
-            ),
+        // Painter repaint lewat listenable: widget tidak dibangun
+        // ulang per frame, hanya canvas kecil ini yang digambar.
+        child: CustomPaint(
+          painter: _WavyLinearPainter(
+            value: widget.value?.clamp(0.0, 1.0),
+            animation: controller,
+            color: widget.color ?? scheme.primary,
+            trackColor: scheme.surfaceContainerHighest,
           ),
         ),
       ),
@@ -88,15 +87,16 @@ class _WavyLinearProgressState extends _WavyProgressState<WavyLinearProgress> {
 }
 
 class _WavyLinearPainter extends CustomPainter {
-  const _WavyLinearPainter({
+  _WavyLinearPainter({
     required this.value,
-    required this.phase,
+    required this.animation,
     required this.color,
     required this.trackColor,
-  });
+  }) : super(repaint: animation);
 
   final double? value;
-  final double phase;
+  final Animation<double> animation;
+  double get phase => animation.value;
   final Color color;
   final Color trackColor;
 
@@ -153,7 +153,7 @@ class _WavyLinearPainter extends CustomPainter {
     if (clampedEnd <= clampedStart) return;
     final path = Path();
     final phaseOffset = phase * _wavelength;
-    for (var x = clampedStart; x <= clampedEnd; x += 2) {
+    for (var x = clampedStart; x <= clampedEnd; x += 3) {
       final y =
           centerY +
           _amplitude * math.sin((x + phaseOffset) / _wavelength * 2 * math.pi);
@@ -168,10 +168,7 @@ class _WavyLinearPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_WavyLinearPainter old) =>
-      old.value != value ||
-      old.phase != phase ||
-      old.color != color ||
-      old.trackColor != trackColor;
+      old.value != value || old.color != color || old.trackColor != trackColor;
 }
 
 /// Loading melingkar bergelombang untuk keadaan tak tentu.
@@ -194,14 +191,11 @@ class _WavyCircularProgressState
       child: SizedBox(
         width: widget.size,
         height: widget.size,
-        child: AnimatedBuilder(
-          animation: controller,
-          builder: (context, _) => CustomPaint(
-            painter: _WavyCircularPainter(
-              phase: controller.value,
-              color: widget.color ?? scheme.primary,
-              trackColor: scheme.surfaceContainerHighest,
-            ),
+        child: CustomPaint(
+          painter: _WavyCircularPainter(
+            animation: controller,
+            color: widget.color ?? scheme.primary,
+            trackColor: scheme.surfaceContainerHighest,
           ),
         ),
       ),
@@ -210,13 +204,14 @@ class _WavyCircularProgressState
 }
 
 class _WavyCircularPainter extends CustomPainter {
-  const _WavyCircularPainter({
-    required this.phase,
+  _WavyCircularPainter({
+    required this.animation,
     required this.color,
     required this.trackColor,
-  });
+  }) : super(repaint: animation);
 
-  final double phase;
+  final Animation<double> animation;
+  double get phase => animation.value;
   final Color color;
   final Color trackColor;
 
@@ -237,7 +232,7 @@ class _WavyCircularPainter extends CustomPainter {
     final startAngle = phase * 2 * math.pi - math.pi / 2;
     const sweep = math.pi * 1.67;
     final waves = small ? 5 : 7;
-    const steps = 180;
+    const steps = 90;
     for (var i = 0; i <= steps; i++) {
       final t = i / steps;
       final angle = startAngle + sweep * t;
@@ -267,5 +262,5 @@ class _WavyCircularPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_WavyCircularPainter old) =>
-      old.phase != phase || old.color != color;
+      old.color != color || old.trackColor != trackColor;
 }

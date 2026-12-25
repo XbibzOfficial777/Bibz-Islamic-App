@@ -1207,5 +1207,21 @@ void storageTests() {
     // Pasaran tampil di tiap tanggal, termasuk Legi.
     expect(find.text('Legi'), findsWidgets);
     expect(tester.takeException(), isNull);
+    // Tombol bulan berikutnya beranimasi: di tengah transisi bulan
+    // lama dan baru sama-sama tampil (slide+fade), bukan ganti
+    // sekejap.
+    await tester.tap(find.byTooltip('Bulan berikutnya'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(find.text('Desember 2026'), findsOneWidget);
+    expect(find.text('Januari 2027'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Desember 2026'), findsNothing);
+    expect(find.text('Januari 2027'), findsOneWidget);
+    // Geser untuk kembali ke bulan sebelumnya.
+    await tester.fling(find.byType(CalendarSheet), const Offset(300, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('Desember 2026'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

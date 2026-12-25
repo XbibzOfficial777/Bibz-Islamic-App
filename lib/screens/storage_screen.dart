@@ -156,7 +156,13 @@ class _StorageScreenState extends State<StorageScreen> {
     final data = report;
     return Scaffold(
       appBar: AppBar(
-        title: Text(selecting ? '${selected.length} terpilih' : 'Penyimpanan'),
+        title: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 200),
+          child: Text(
+            selecting ? '${selected.length} terpilih' : 'Penyimpanan',
+            key: ValueKey(selecting),
+          ),
+        ),
         leading: selecting
             ? IconButton(
                 tooltip: 'Batal pilih',

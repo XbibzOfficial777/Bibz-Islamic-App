@@ -378,19 +378,24 @@ class _SeasonalDecorationPainter extends CustomPainter {
       oldDelegate.moment != moment;
 }
 
-/// Salju Natal ringan, khusus area Beranda (bukan overlay seluruh
-/// app seperti 1.8.9 yang repaint layar penuh di semua halaman).
+/// Salju Natal ringan di SEMUA halaman (overlay di atas Navigator
+/// dari MaterialApp.builder, jadi Beranda, Quran, Bookmark,
+/// Pengaturan, halaman turunan, drawer, dan dialog kebagian).
 ///
-/// Pola partikel canvas dari snowfall_or_anythings, diperingan:
-/// 36 keping, repaint dibatasi ~30 fps (bukan tiap vsync 120 Hz),
-/// berhenti total saat tab lain aktif, app background, atau
-/// reduce-motion. Tidak menghalangi sentuhan.
+/// Kenapa ini ringan padahal di semua halaman, beda dengan 1.8.9
+/// yang terasa berat: 1.8.9 menggambar 70 keping mengikuti vsync
+/// (120 Hz di HP user). Di sini 28 keping dan repaint dibatasi
+/// ~30 fps, jadi kerja paint per detik kira-kira sepersepuluh
+/// 1.8.9. Repaint hanya menyentuh CustomPaint ini sendiri lewat
+/// ValueNotifier + RepaintBoundary, widget tree tidak dibangun
+/// ulang per frame. Berhenti total saat app background atau
+/// reduce-motion. Tidak menghalangi sentuhan (IgnorePointer).
 class SnowfallOverlay extends StatefulWidget {
   const SnowfallOverlay({super.key, required this.color, this.active = true});
 
   final Color color;
 
-  /// False saat tab lain aktif: ticker berhenti total.
+  /// False menghentikan ticker total (dipakai test/pratinjau).
   final bool active;
 
   @override
@@ -405,7 +410,7 @@ class _SnowfallOverlayState extends State<SnowfallOverlay>
 
   late final Ticker _ticker;
   final _repaint = ValueNotifier<double>(0);
-  final _flakes = _Snowflake.generate(36);
+  final _flakes = _Snowflake.generate(28);
   Duration _lastPaint = Duration.zero;
   bool _resumed = true;
 
@@ -459,16 +464,18 @@ class _SnowfallOverlayState extends State<SnowfallOverlay>
       return const SizedBox.shrink();
     }
     return IgnorePointer(
-      child: RepaintBoundary(
-        child: CustomPaint(
-          isComplex: false,
-          willChange: true,
-          painter: _SnowPainter(
-            flakes: _flakes,
-            color: widget.color,
-            repaint: _repaint,
+      child: ExcludeSemantics(
+        child: RepaintBoundary(
+          child: CustomPaint(
+            isComplex: false,
+            willChange: true,
+            painter: _SnowPainter(
+              flakes: _flakes,
+              color: widget.color,
+              repaint: _repaint,
+            ),
+            size: Size.infinite,
           ),
-          size: Size.infinite,
         ),
       ),
     );

@@ -24,6 +24,12 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
   bool busy = false;
   Map<int, int> quranSizes = const {};
   Map<int, int> audioSizes = const {};
+  Timer? _sizesTimer;
+  bool _loadingSizes = false;
+
+  /// Cache ukuran Quran per panjang string mentah, agar
+  /// utf8.encode surah besar tidak diulang tiap refresh.
+  final _quranSizeCache = <int, (int, int)>{};
   bool get selecting => selected.isNotEmpty;
 
   @override
@@ -35,6 +41,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
 
   @override
   void dispose() {
+    _sizesTimer?.cancel();
     manager.removeListener(_refresh);
     super.dispose();
   }
@@ -42,16 +49,39 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
   void _refresh() {
     if (!mounted) return;
     setState(() {});
-    _loadSizes();
+    // Progress unduhan memberi tahu sangat sering; menghitung
+    // ukuran 114 surah tiap notifikasi adalah pemakan resource.
+    // Debounce: hitung sekali setelah notifikasi mereda.
+    _sizesTimer?.cancel();
+    _sizesTimer = Timer(const Duration(milliseconds: 700), _loadSizes);
   }
 
   Future<void> _loadSizes() async {
+    if (_loadingSizes) return;
+    _loadingSizes = true;
+    try {
+      await _loadSizesNow();
+    } finally {
+      _loadingSizes = false;
+    }
+  }
+
+  Future<void> _loadSizesNow() async {
     final prefs = widget.repository.store.preferences;
     final quran = <int, int>{};
     final audio = <int, int>{};
     for (final summary in surahCatalog) {
       final raw = prefs.getString('surah_${summary.number}');
-      if (raw != null) quran[summary.number] = utf8.encode(raw).length;
+      if (raw != null) {
+        final cached = _quranSizeCache[summary.number];
+        if (cached != null && cached.$1 == raw.length) {
+          quran[summary.number] = cached.$2;
+        } else {
+          final bytes = utf8.encode(raw).length;
+          _quranSizeCache[summary.number] = (raw.length, bytes);
+          quran[summary.number] = bytes;
+        }
+      }
       final file = manager.audioFile(summary.number);
       if (file != null) {
         try {
@@ -348,8 +378,12 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     final audioCount = audioSizes.length;
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          selecting ? '${selected.length} surah terpilih' : 'Unduhan offline',
+        title: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 200),
+          child: Text(
+            selecting ? '${selected.length} surah terpilih' : 'Unduhan offline',
+            key: ValueKey(selecting),
+          ),
         ),
         leading: selecting
             ? IconButton(
@@ -414,7 +448,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
           ),
           Expanded(
             child: ListView.builder(
-              scrollCacheExtent: const ScrollCacheExtent.pixels(600),
+              scrollCacheExtent: const ScrollCacheExtent.pixels(400),
               itemCount: surahCatalog.length,
               itemBuilder: (context, index) {
                 final summary = surahCatalog[index];
