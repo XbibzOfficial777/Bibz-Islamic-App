@@ -663,8 +663,7 @@ class UpdateChecker {
       if (!force &&
           _lastOfferedVersion == version &&
           _lastOfferedAt != null &&
-          _now().difference(_lastOfferedAt!) <
-              const Duration(minutes: 30)) {
+          _now().difference(_lastOfferedAt!) < const Duration(minutes: 30)) {
         return null;
       }
       _lastOfferedVersion = version;
