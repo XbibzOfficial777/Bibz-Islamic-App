@@ -5,7 +5,7 @@ part of '../main.dart';
 /// fallback bila versi terpasang dari Android tidak terbaca.
 /// Bug 1.8.7: konstanta ini tertinggal di 1.8.6 sehingga app yang
 /// sudah 1.8.7 terus ditawari update 1.8.7 dan cleanup APK tidak jalan.
-const appVersion = '1.8.19';
+const appVersion = '1.8.20';
 const _updateRepo = 'XbibzOfficial777/QuranX';
 
 const _updaterChannel = MethodChannel('quranx/updater');
@@ -135,6 +135,66 @@ Map<String, String> parseSha256Sums(String text) {
     }
   }
   return result;
+}
+
+String _unescapeHtml(String text) => text
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&quot;', '"')
+    .replaceAll('&#39;', "'")
+    .replaceAll('&apos;', "'")
+    .replaceAll('&amp;', '&');
+
+/// Changelog asli dari feed Atom Release GitHub untuk [tag],
+/// diubah dari HTML menjadi Markdown sederhana. Jalur fallback
+/// redirect tidak punya body Release; feed ini tidak kena rate
+/// limit API, jadi user tetap membaca apa yang di-fix dan fitur
+/// baru di dalam app, bukan disuruh membuka GitHub.
+String? parseReleaseAtomNotes(String atom, String tag) {
+  for (final entry in atom.split('<entry>')) {
+    if (!entry.contains('/releases/tag/$tag')) continue;
+    final content = RegExp(
+      r'<content type="html">([\s\S]*?)</content>',
+    ).firstMatch(entry);
+    if (content == null) return null;
+    var html = _unescapeHtml(content.group(1)!);
+    html = html
+        .replaceAll(RegExp(r'<li[^>]*>'), '- ')
+        .replaceAll('</li>', '\n')
+        .replaceAll(RegExp(r'</p>|</ul>|</ol>|<br[^>]*>'), '\n\n')
+        .replaceAll(RegExp(r'<[^>]+>'), '');
+    html = _unescapeHtml(html);
+    final lines = [
+      for (final line in html.split('\n'))
+        if (line.trim().isNotEmpty) line.trim(),
+    ];
+    final notes = lines.join('\n').trim();
+    return notes.isEmpty ? null : notes;
+  }
+  return null;
+}
+
+/// Ukuran aset dari fragmen expanded_assets halaman Release
+/// (jalur fallback redirect tidak membawa ukuran dari API,
+/// sehingga sheet dulu menampilkan "0.0 MB").
+Map<String, int> parseExpandedAssetSizes(String html) {
+  final sizes = <String, int>{};
+  final pattern = RegExp(
+    r'(quranx-[a-z0-9_-]+\.apk|SHA256SUMS\.txt)[\s\S]{0,600}?'
+    r'(\d+(?:\.\d+)?)\s*(KB|MB|GB)\b',
+  );
+  for (final match in pattern.allMatches(html)) {
+    final name = match.group(1)!;
+    if (sizes.containsKey(name)) continue;
+    final value = double.tryParse(match.group(2)!) ?? 0;
+    final factor = switch (match.group(3)) {
+      'KB' => 1024,
+      'GB' => 1073741824,
+      _ => 1048576,
+    };
+    sizes[name] = (value * factor).round();
+  }
+  return sizes;
 }
 
 double downloadProgress(int downloaded, int total) {
@@ -800,12 +860,44 @@ class UpdateChecker {
       'quranx-universal-release.apk',
       'SHA256SUMS.txt',
     ];
+    // Changelog + ukuran asli tanpa API (bebas rate limit):
+    // feed Atom Release dan fragmen expanded_assets. User membaca
+    // apa yang di-fix/fitur baru di sheet, bukan disuruh ke GitHub.
+    String? notes;
+    var sizes = const <String, int>{};
+    try {
+      final atom = await _client
+          .get(
+            Uri.parse('https://github.com/$_updateRepo/releases.atom'),
+            headers: {'user-agent': _userAgent},
+          )
+          .timeout(const Duration(seconds: 15));
+      if (atom.statusCode == 200) {
+        notes = parseReleaseAtomNotes(atom.body, tag);
+      }
+    } catch (error) {
+      _diagnose('Changelog Atom gagal dimuat: $error', log: true);
+    }
+    try {
+      final expanded = await _client
+          .get(
+            Uri.parse(
+              'https://github.com/$_updateRepo/releases/'
+              'expanded_assets/$tag',
+            ),
+            headers: {'user-agent': _userAgent},
+          )
+          .timeout(const Duration(seconds: 15));
+      if (expanded.statusCode == 200) {
+        sizes = parseExpandedAssetSizes(expanded.body);
+      }
+    } catch (error) {
+      _diagnose('Ukuran aset gagal dimuat: $error', log: true);
+    }
     return AppUpdate(
       version: version,
       releaseUrl: 'https://github.com/$_updateRepo/releases/tag/$tag',
-      notes:
-          'Catatan rilis lengkap ada di halaman GitHub Release '
-          'QuranX $version.',
+      notes: notes ?? 'QuranX $version\n\nChangelog belum bisa dimuat.',
       assets: [
         for (final name in names)
           UpdateAsset(
@@ -813,7 +905,7 @@ class UpdateChecker {
             url:
                 'https://github.com/$_updateRepo/releases/download/'
                 '$tag/$name',
-            size: 0,
+            size: sizes[name] ?? 0,
           ),
       ],
     );

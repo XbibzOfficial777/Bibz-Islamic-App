@@ -1704,8 +1704,11 @@ class _UpdateSheetState extends State<_UpdateSheet> {
             Text(
               _asset == null
                   ? 'Paket untuk perangkat ini belum tersedia.'
-                  : '${_asset!.name} • $_abiLabel • '
-                        '${(_asset!.size / 1048576).toStringAsFixed(1)} MB',
+                  : '${_asset!.name} • $_abiLabel'
+                        // Ukuran sebenarnya: dari aset, atau total
+                        // unduhan yang sedang berjalan. Tidak pernah
+                        // menampilkan 0.0 MB.
+                        '${(_asset!.size > 0 ? _asset!.size : (state?.total ?? 0)) > 0 ? ' • ${((_asset!.size > 0 ? _asset!.size : state!.total) / 1048576).toStringAsFixed(1)} MB' : ''}',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
