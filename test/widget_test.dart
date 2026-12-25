@@ -1610,9 +1610,7 @@ void storageTests() {
                     key: ValueKey('bookmark-$key'),
                     direction: DismissDirection.horizontal,
                     background: const ColoredBox(color: Colors.red),
-                    secondaryBackground: const ColoredBox(
-                      color: Colors.red,
-                    ),
+                    secondaryBackground: const ColoredBox(color: Colors.red),
                     onDismissed: (_) {
                       setState(() => items = [...items]..remove(key));
                       ScaffoldMessenger.of(context).showSnackBar(

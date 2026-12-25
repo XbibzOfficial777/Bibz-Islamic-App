@@ -1171,10 +1171,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           return Dismissible(
             key: ValueKey('bookmark-$key'),
             direction: DismissDirection.horizontal,
-            background: _bookmarkDeleteBackground(
-              context,
-              Alignment.centerLeft,
-            ),
+            background: _bookmarkDeleteBackground(context, Alignment.centerLeft),
             secondaryBackground: _bookmarkDeleteBackground(
               context,
               Alignment.centerRight,
