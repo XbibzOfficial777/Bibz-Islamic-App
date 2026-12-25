@@ -111,7 +111,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       return await widget.repository.getSurah(number);
     } catch (error, stack) {
       DiagnosticLog.record(error, stack, context: 'downloads.load.$number');
-      _snack('Gagal memuat surah $number. Periksa koneksi lalu coba lagi.');
+      _snack('Gagal memuat surah $number.');
       return null;
     }
   }

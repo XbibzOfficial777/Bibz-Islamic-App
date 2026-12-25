@@ -21,26 +21,23 @@ const _maxReportBodyLength = 12000;
 /// nama class internal. Detail teknis tetap tercatat di DiagnosticLog.
 String friendlyErrorMessage(Object error) {
   if (error is GpsServiceDisabledException) {
-    return 'Layanan lokasi/GPS perangkat sedang nonaktif. '
-        'Aktifkan GPS, atau cari kota/kabupaten secara manual di bawah.';
+    return 'GPS nonaktif. Aktifkan GPS atau cari kota manual.';
   }
   if (error is GpsPermissionDeniedException) {
     return error.permanentlyDenied
-        ? 'Izin lokasi ditolak permanen. Aktifkan izin lokasi QuranX '
-              'dari Pengaturan aplikasi, atau cari kota secara manual.'
-        : 'Izin lokasi diperlukan untuk jadwal sholat otomatis. '
-              'Kamu juga bisa mencari kota secara manual.';
+        ? 'Izin lokasi ditolak permanen. Aktifkan di Pengaturan '
+              'aplikasi atau cari kota manual.'
+        : 'Izin lokasi diperlukan, atau cari kota manual.';
   }
   if (error is TimeoutException) {
-    return 'Koneksi terlalu lama merespons. Periksa internet lalu coba lagi.';
+    return 'Koneksi lambat. Coba lagi.';
   }
   if (error is SocketException) {
-    return 'Tidak ada koneksi internet. Periksa jaringan lalu coba lagi.';
+    return 'Tidak ada koneksi internet.';
   }
   if (error is ApiException) return error.message;
   if (error is FormatException) {
-    return 'Data dari server tidak sesuai format yang diharapkan. '
-        'Coba lagi beberapa saat.';
+    return 'Data server tidak valid. Coba lagi.';
   }
   if (error is FileSystemException) {
     return error.message.isEmpty
@@ -51,8 +48,7 @@ String friendlyErrorMessage(Object error) {
     return error.message ?? 'Terjadi kesalahan pada perangkat.';
   }
   if (error is StateError) return error.message;
-  return 'Terjadi kesalahan tak terduga. Detailnya tersimpan di '
-      'Log kesalahan dan bisa dikirim ke pengembang.';
+  return 'Terjadi kesalahan. Detail di Log kesalahan.';
 }
 
 /// Antrean laporan error offline + pengiriman otomatis via endpoint

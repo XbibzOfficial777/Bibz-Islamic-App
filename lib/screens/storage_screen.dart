@@ -385,7 +385,7 @@ class _StorageScreenState extends State<StorageScreen> {
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
-                      'Tekan lama item untuk memilih banyak sekaligus.',
+                      'Tekan lama untuk memilih banyak.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),

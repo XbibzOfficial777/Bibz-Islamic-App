@@ -1583,10 +1583,23 @@ void storageTests() {
     expect(tester.takeException(), isNull);
   });
 
-  test('jadwal menampilkan Imsak sebelum Subuh, adzan tetap wajib', () {
-    expect(scheduleDisplayNames.first, 'imsak');
-    expect(scheduleDisplayNames[1], 'subuh');
-    expect(scheduleDisplayNames, hasLength(6));
+  test('jadwal Imsak/Terbit/Dhuha penanda, adzan tetap wajib', () {
+    expect(scheduleDisplayNames, [
+      'imsak',
+      'subuh',
+      'terbit',
+      'dhuha',
+      'dzuhur',
+      'ashar',
+      'maghrib',
+      'isya',
+    ]);
+    // Imsak/Terbit/Dhuha tidak pernah membunyikan adzan: daftar
+    // pemicu adzan hanya lima sholat wajib.
+    expect(adhanPrayerNames, ['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya']);
+    expect(adhanPrayerNames, isNot(contains('imsak')));
+    expect(adhanPrayerNames, isNot(contains('terbit')));
+    expect(adhanPrayerNames, isNot(contains('dhuha')));
     // Countdown adzan tidak pernah menunjuk Imsak: sebelum Imsak
     // pun yang berikutnya adalah Subuh.
     final schedule = PrayerSchedule(
@@ -1609,7 +1622,23 @@ void storageTests() {
       findNextPrayer(schedule, DateTime(2026, 12, 25, 3, 0))?.name,
       'subuh',
     );
+    // Tepat sesudah Imsak pun berikutnya Subuh, bukan Imsak.
+    expect(
+      findNextPrayer(schedule, DateTime(2026, 12, 25, 3, 58))?.name,
+      'subuh',
+    );
+    // Sesudah Terbit/Dhuha berikutnya Dzuhur, bukan Dhuha.
+    expect(
+      findNextPrayer(schedule, DateTime(2026, 12, 25, 5, 30))?.name,
+      'dzuhur',
+    );
+    expect(
+      findNextPrayer(schedule, DateTime(2026, 12, 25, 6, 0))?.name,
+      'dzuhur',
+    );
     expect(schedule.times['imsak'], '03:57');
+    expect(schedule.times['terbit'], '05:24');
+    expect(schedule.times['dhuha'], '05:51');
   });
 
   testWidgets('glyph penanda ayat Arab ter-render dengan Amiri', (
@@ -1776,48 +1805,55 @@ void storageTests() {
     controller.dispose();
   });
 
-  testWidgets('bookmark geser = hapus + Urungkan', (tester) async {
-    var items = ['10:29', '10:28'];
+  testWidgets('bookmark geser = hapus + Urungkan (HomeScreen asli)', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'bookmarks': ['10:29', '10:28'],
+    });
+    final preferences = await SharedPreferences.getInstance();
+    final repository = QuranRepository(
+      QuranApiClient(),
+      LocalStore(preferences),
+    );
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(
-          body: StatefulBuilder(
-            builder: (context, setState) => ListView(
-              children: [
-                for (final key in items)
-                  Dismissible(
-                    key: ValueKey('bookmark-$key'),
-                    direction: DismissDirection.horizontal,
-                    background: const ColoredBox(color: Colors.red),
-                    secondaryBackground: const ColoredBox(color: Colors.red),
-                    onDismissed: (_) {
-                      setState(() => items = [...items]..remove(key));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Bookmark QS. $key dihapus'),
-                          action: SnackBarAction(
-                            label: 'Urungkan',
-                            onPressed: () =>
-                                setState(() => items = [...items, key]),
-                          ),
-                        ),
-                      );
-                    },
-                    child: ListTile(title: Text('QS. $key')),
-                  ),
-              ],
-            ),
-          ),
+        home: HomeScreen(
+          repository: repository,
+          appearance: const QuranXAppearance(),
+          onAppearanceChanged: (_) async {},
+          audio: AudioController(),
+          network: NetworkMonitor(),
+          downloads: BackgroundDownloadCoordinator(repository),
         ),
       ),
     );
-    await tester.drag(find.text('QS. 10:29'), const Offset(-400, 0));
-    await tester.pumpAndSettle();
-    expect(items, ['10:28']);
+    await tester.pump();
+    // Buka tab Bookmark lewat NavigationBar asli.
+    await tester.tap(find.text('Bookmark').last);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('QS. 10:29'), findsOneWidget);
+    expect(find.text('QS. 10:28'), findsOneWidget);
+    // Geser hapus QS. 10:29.
+    await tester.drag(find.text('QS. 10:29'), const Offset(-500, 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('QS. 10:29'), findsNothing);
+    expect(preferences.getStringList('bookmarks'), ['10:28']);
     expect(find.text('Urungkan'), findsOneWidget);
-    await tester.tap(find.text('Urungkan'));
-    await tester.pumpAndSettle();
-    expect(items, contains('10:29'));
+    // Tunggu snackbar selesai masuk agar tombolnya bisa disentuh.
+    await tester.pump(const Duration(seconds: 1));
+    // Tap Urungkan: item harus kembali ke daftar dan tersimpan.
+    await tester.tap(find.byType(SnackBarAction));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('QS. 10:29'), findsOneWidget);
+    expect(
+      preferences.getStringList('bookmarks'),
+      containsAll(<String>['10:29', '10:28']),
+    );
   });
   test('judul notifikasi menunggu memakai nama sholat, bukan jam', () {
     expect(

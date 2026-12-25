@@ -5,7 +5,7 @@ part of '../main.dart';
 /// fallback bila versi terpasang dari Android tidak terbaca.
 /// Bug 1.8.7: konstanta ini tertinggal di 1.8.6 sehingga app yang
 /// sudah 1.8.7 terus ditawari update 1.8.7 dan cleanup APK tidak jalan.
-const appVersion = '1.8.18';
+const appVersion = '1.8.19';
 const _updateRepo = 'XbibzOfficial777/QuranX';
 
 const _updaterChannel = MethodChannel('quranx/updater');

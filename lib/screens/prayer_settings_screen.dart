@@ -1,17 +1,12 @@
 part of '../main.dart';
 
-const _notificationPrayerNames = <String>[
-  'subuh',
-  'dzuhur',
-  'ashar',
-  'maghrib',
-  'isya',
-];
-
-/// Baris jadwal yang ditampilkan: Imsak (dari data Kemenag yang
-/// sama) sebelum Subuh, lalu lima sholat wajib. Imsak hanya
-/// penanda awal puasa, tidak ikut countdown/adzan.
-const scheduleDisplayNames = <String>['imsak', ..._notificationPrayerNames];
+/// Baris jadwal yang ditampilkan, urut waktu: Imsak, Subuh,
+/// Terbit, Dhuha, Dzuhur, Ashar, Maghrib, Isya. Semua dari data
+/// Kemenag yang sama (API menyediakan terbit dan dhuha, divalidasi
+/// di PrayerSchedule.fromApi). Imsak/Terbit/Dhuha hanya penanda:
+/// tidak ikut countdown sholat wajib dan tidak bunyi adzan
+/// (lihat adhanPrayerNames).
+const scheduleDisplayNames = PrayerSchedule.names;
 
 class PrayerSettingsScreen extends StatefulWidget {
   const PrayerSettingsScreen({super.key, required this.repository});
@@ -374,9 +369,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen>
       await reminders.scheduleSevenDays(api, cityId);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Pengingat adzan disesuaikan dengan lokasi baru.'),
-          ),
+          const SnackBar(content: Text('Pengingat adzan diperbarui.')),
         );
       }
     } catch (value, stack) {
@@ -405,7 +398,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen>
       if (mounted) {
         setState(() {
           previewingVoiceId = null;
-          error = 'Pratinjau nada gagal diputar. Periksa koneksi internet.';
+          error = 'Pratinjau nada gagal diputar.';
           errorSource = value;
         });
       }
@@ -764,12 +757,6 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen>
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Izinkan latar belakang dan auto-start '
-                              'agar alarm adzan tepat waktu.',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
                             const SizedBox(height: 12),
                             Wrap(
                               spacing: 8,
@@ -839,7 +826,7 @@ PrayerMoment? findNextPrayer(PrayerSchedule schedule, DateTime now) {
   );
   if (scheduleDate != currentDate) return null;
 
-  for (final name in _notificationPrayerNames) {
+  for (final name in adhanPrayerNames) {
     final parts = schedule.times[name]!.split(':');
     final target = DateTime(
       now.year,

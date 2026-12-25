@@ -538,7 +538,7 @@ class _Snowflake {
   );
   final double x;
 
-  /// Jari-jari keping snowflake, bervariasi kecil sampai besar.
+  /// Jari-jari keping snowflake: kecil-kecil, variasi sempit.
   final double radius;
   final double speed;
   final double phase;
@@ -553,7 +553,7 @@ class _Snowflake {
       count,
       (_) => _Snowflake(
         random.nextDouble(),
-        3 + random.nextDouble() * 8,
+        1.2 + random.nextDouble() * 3.3,
         0.5 + random.nextDouble() * 0.9,
         random.nextDouble(),
         0.5 + random.nextDouble(),
