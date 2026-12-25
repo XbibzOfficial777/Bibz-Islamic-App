@@ -1470,4 +1470,33 @@ void storageTests() {
     expect(find.byType(WeatherAnimation), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  test('jadwal menampilkan Imsak sebelum Subuh, adzan tetap wajib', () {
+    expect(scheduleDisplayNames.first, 'imsak');
+    expect(scheduleDisplayNames[1], 'subuh');
+    expect(scheduleDisplayNames, hasLength(6));
+    // Countdown adzan tidak pernah menunjuk Imsak: sebelum Imsak
+    // pun yang berikutnya adalah Subuh.
+    final schedule = PrayerSchedule(
+      cityId: 1,
+      cityName: 'KAB. TULUNGAGUNG',
+      regionName: 'JAWA TIMUR',
+      date: DateTime(2026, 12, 25),
+      times: const {
+        'imsak': '03:57',
+        'subuh': '04:07',
+        'terbit': '05:24',
+        'dhuha': '05:51',
+        'dzuhur': '11:36',
+        'ashar': '15:01',
+        'maghrib': '17:56',
+        'isya': '19:11',
+      },
+    );
+    expect(
+      findNextPrayer(schedule, DateTime(2026, 12, 25, 3, 0))?.name,
+      'subuh',
+    );
+    expect(schedule.times['imsak'], '03:57');
+  });
 }
