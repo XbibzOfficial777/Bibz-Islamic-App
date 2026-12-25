@@ -1,0 +1,512 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="app-icon-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Icon Aplikasi Jadwal Sholat, Adzan, dan Kalender">
+              <style>
+                /* =========================================================
+                   ANIMASI MURNI CSS DI DALAM SVG (MANDIRI TANPA JS)
+                   ========================================================= */
+                .anim-root {
+                  --speed: 1;
+                }
+
+                /* Kilau shimmer melintas bingkai */
+                @keyframes frameShimmer {
+                  0%   { transform: translateX(-560px) skewX(-20deg); opacity: 0; }
+                  15%  { opacity: 0.45; }
+                  50%  { opacity: 0.25; }
+                  100% { transform: translateX(620px) skewX(-20deg); opacity: 0; }
+                }
+                .shimmer-bar {
+                  animation: frameShimmer calc(7.5s / var(--speed, 1)) ease-in-out infinite;
+                }
+
+                /* Kilau diagonal lembut di kubah masjid */
+                @keyframes domeShine {
+                  0%   { transform: translateX(-180px) translateY(0); opacity: 0; }
+                  20%  { opacity: 0.55; }
+                  55%  { transform: translateX(180px) translateY(-10px); opacity: 0; }
+                  100% { transform: translateX(180px) translateY(-10px); opacity: 0; }
+                }
+                .dome-shine {
+                  animation: domeShine calc(5.5s / var(--speed, 1)) ease-in-out infinite;
+                }
+
+                /* Kilauan bintang 4-titik di cincin emas */
+                @keyframes twinkle {
+                  0%, 100% { transform: scale(0.72); opacity: 0.45; }
+                  50%      { transform: scale(1.22); opacity: 1; }
+                }
+                .twinkle {
+                  transform-box: fill-box;
+                  transform-origin: center;
+                  animation: twinkle calc(2.8s / var(--speed, 1)) ease-in-out infinite;
+                }
+                .tw-d1 { animation-delay: 0.0s; }
+                .tw-d2 { animation-delay: 0.35s; }
+                .tw-d3 { animation-delay: 0.7s; }
+                .tw-d4 { animation-delay: 1.05s; }
+                .tw-d5 { animation-delay: 1.4s; }
+                .tw-d6 { animation-delay: 1.75s; }
+                .tw-d7 { animation-delay: 2.1s; }
+                .tw-d8 { animation-delay: 2.45s; }
+
+                /* Pendar ikon mini matahari &amp; bulan di orbit */
+                @keyframes orbitGlow {
+                  0%, 100% { opacity: 0.65; transform: scale(0.95); }
+                  50%      { opacity: 1; transform: scale(1.1); }
+                }
+                .orbit-icon {
+                  transform-box: fill-box;
+                  transform-origin: center;
+                  animation: orbitGlow calc(3.8s / var(--speed, 1)) ease-in-out infinite;
+                }
+
+                /* Bulan sabit &amp; bintang puncak melayang halus */
+                @keyframes crescentFloat {
+                  0%, 100% { transform: translateY(0px); }
+                  50%      { transform: translateY(-4.5px); }
+                }
+                .crescent-float {
+                  animation: crescentFloat calc(4.2s / var(--speed, 1)) ease-in-out infinite;
+                }
+
+                @keyframes haloPulse {
+                  0%, 100% { opacity: 0.38; transform: scale(0.92); }
+                  50%      { opacity: 0.78; transform: scale(1.12); }
+                }
+                .halo-pulse {
+                  transform-box: fill-box;
+                  transform-origin: center;
+                  animation: haloPulse calc(4.2s / var(--speed, 1)) ease-in-out infinite;
+                }
+
+                /* Gelombang suara adzan dari puncak menara */
+                @keyframes adzanWave {
+                  0%   { transform: scale(0.45); opacity: 0; stroke-width: 4.5; }
+                  18%  { opacity: 0.95; }
+                  100% { transform: scale(1.65); opacity: 0; stroke-width: 1.4; }
+                }
+                .adzan-arc {
+                  transform-box: fill-box;
+                  transform-origin: center;
+                  animation: adzanWave calc(2.4s / var(--speed, 1)) cubic-bezier(0.2, 0.75, 0.3, 1) infinite;
+                }
+                .adzan-d1 { animation-delay: 0.0s; }
+                .adzan-d2 { animation-delay: 0.6s; }
+                .adzan-d3 { animation-delay: 1.2s; }
+                .adzan-d4 { animation-delay: 1.8s; }
+
+                /* Efek ekstra saat tombol Picu Gelombang Adzan ditekan */
+                @keyframes adzanBoost {
+                  0%   { opacity: 0.95; transform: scale(0.6); }
+                  100% { opacity: 0; transform: scale(2.15); }
+                }
+                .adzan-burst {
+                  opacity: 0;
+                  transform-box: fill-box;
+                  transform-origin: center;
+                }
+                .adzan-burst.active {
+                  animation: adzanBoost 1.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+                }
+
+                /* Cahaya lentera puncak menara */
+                @keyframes minaretBeacon {
+                  0%, 100% { opacity: 0.35; transform: scale(0.9); }
+                  50%      { opacity: 0.95; transform: scale(1.3); }
+                }
+                .minaret-beacon {
+                  transform-box: fill-box;
+                  transform-origin: center;
+                  animation: minaretBeacon calc(1.8s / var(--speed, 1)) ease-in-out infinite;
+                }
+
+                /* Putaran jarum jam (mode demo murni CSS) */
+                @keyframes spinSec {
+                  from { transform: rotate(0deg); }
+                  to   { transform: rotate(360deg); }
+                }
+                @keyframes spinMin {
+                  from { transform: rotate(62deg); }
+                  to   { transform: rotate(422deg); }
+                }
+                @keyframes spinHour {
+                  from { transform: rotate(298deg); }
+                  to   { transform: rotate(658deg); }
+                }
+                .hand-sec {
+                  transform-origin: 256px 248px;
+                  animation: spinSec calc(8s / var(--speed, 1)) linear infinite;
+                }
+                .hand-min {
+                  transform-origin: 256px 248px;
+                  animation: spinMin calc(48s / var(--speed, 1)) linear infinite;
+                }
+                .hand-hour {
+                  transform-origin: 256px 248px;
+                  animation: spinHour calc(180s / var(--speed, 1)) linear infinite;
+                }
+
+                /* Denyut lembut highlight tanggal aktif kalender */
+                @keyframes datePulse {
+                  0%, 100% { opacity: 0.88; }
+                  50%      { opacity: 1; }
+                }
+                .date-active-box {
+                  animation: datePulse calc(2.2s / var(--speed, 1)) ease-in-out infinite;
+                }
+
+                /* Status paused untuk tombol Putar / Jeda */
+                svg.is-paused * {
+                  animation-play-state: paused !important;
+                }
+                /* Mode waktu nyata mematikan animasi CSS jarum agar dikendalikan JS */
+                svg.is-realtime .hand-sec,
+                svg.is-realtime .hand-min,
+                svg.is-realtime .hand-hour {
+                  animation: none !important;
+                }
+              </style>
+
+              <defs>
+                <!-- Latar Belakang Emerald Tua 1:1 -->
+                <radialGradient id="bgEmerald" cx="50%" cy="46%" r="72%">
+                  <stop offset="0%" stop-color="#176b50"/>
+                  <stop offset="48%" stop-color="#0d4433"/>
+                  <stop offset="100%" stop-color="#072b20"/>
+                </radialGradient>
+
+                <radialGradient id="innerDial" cx="50%" cy="45%" r="55%">
+                  <stop offset="0%" stop-color="#145c45"/>
+                  <stop offset="68%" stop-color="#0b3a2b"/>
+                  <stop offset="100%" stop-color="#062219"/>
+                </radialGradient>
+
+                <!-- Emas Metalik Utama -->
+                <linearGradient id="goldMetal" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#fce899"/>
+                  <stop offset="28%" stop-color="#d4a238"/>
+                  <stop offset="55%" stop-color="#8f6214"/>
+                  <stop offset="78%" stop-color="#f7dc7a"/>
+                  <stop offset="100%" stop-color="#b88424"/>
+                </linearGradient>
+
+                <linearGradient id="goldMetalVert" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#fff0b3"/>
+                  <stop offset="35%" stop-color="#e3b448"/>
+                  <stop offset="72%" stop-color="#9e6d16"/>
+                  <stop offset="100%" stop-color="#f5d976"/>
+                </linearGradient>
+
+                <linearGradient id="domeGold" x1="15%" y1="5%" x2="88%" y2="95%">
+                  <stop offset="0%" stop-color="#fff4c4"/>
+                  <stop offset="26%" stop-color="#f0c860"/>
+                  <stop offset="58%" stop-color="#c9932c"/>
+                  <stop offset="100%" stop-color="#7c5210"/>
+                </linearGradient>
+
+                <linearGradient id="minaretGold" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#8e6014"/>
+                  <stop offset="28%" stop-color="#fae494"/>
+                  <stop offset="55%" stop-color="#d7a63b"/>
+                  <stop offset="85%" stop-color="#9d6d18"/>
+                  <stop offset="100%" stop-color="#f1ce68"/>
+                </linearGradient>
+
+                <!-- Glow emas lembut -->
+                <radialGradient id="haloGold" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#fff2b0" stop-opacity="0.9"/>
+                  <stop offset="45%" stop-color="#e6b647" stop-opacity="0.38"/>
+                  <stop offset="100%" stop-color="#d4a238" stop-opacity="0"/>
+                </radialGradient>
+
+                <!-- Kartu Kalender Ivory -->
+                <linearGradient id="calPaper" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#fffdf4"/>
+                  <stop offset="72%" stop-color="#f7eed3"/>
+                  <stop offset="100%" stop-color="#eadab2"/>
+                </linearGradient>
+
+                <linearGradient id="calHeader" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#e5b84b"/>
+                  <stop offset="100%" stop-color="#a8761c"/>
+                </linearGradient>
+
+                <linearGradient id="calCurl" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#d6c090"/>
+                  <stop offset="50%" stop-color="#fff9e6"/>
+                  <stop offset="100%" stop-color="#b99c62"/>
+                </linearGradient>
+
+                <!-- Shimmer overlay -->
+                <linearGradient id="shimmerGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#fff6c7" stop-opacity="0"/>
+                  <stop offset="50%" stop-color="#fff6c7" stop-opacity="0.7"/>
+                  <stop offset="100%" stop-color="#fff6c7" stop-opacity="0"/>
+                </linearGradient>
+
+                <!-- Pola Kisi Geometris Islami Transparan -->
+                <pattern id="islamicLattice" width="48" height="48" patternUnits="userSpaceOnUse">
+                  <g fill="none" stroke="#f7dc7a" stroke-width="0.9" opacity="0.08">
+                    <path d="M24 0 L48 24 L24 48 L0 24 Z"/>
+                    <rect x="10" y="10" width="28" height="28"/>
+                    <circle cx="24" cy="24" r="6"/>
+                    <path d="M0 0 L10 10 M48 0 L38 10 M0 48 L10 38 M48 48 L38 38"/>
+                  </g>
+                </pattern>
+
+                <!-- Shadow lembut -->
+                <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
+                  <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#03120d" flood-opacity="0.55"/>
+                </filter>
+
+                <filter id="goldGlow" x="-40%" y="-40%" width="180%" height="180%">
+                  <feGaussianBlur stdDeviation="2.5" result="blur"/>
+                  <feMerge>
+                    <feMergeNode in="blur"/>
+                    <feMergeNode in="SourceGraphic"/>
+                  </feMerge>
+                </filter>
+
+                <!-- Clip path untuk kubah masjid & area dalam cincin -->
+                <clipPath id="domeClip">
+                  <path d="M188 268 C188 205, 224 176, 256 154 C288 176, 324 205, 324 268 Z"/>
+                </clipPath>
+                <clipPath id="dialClip">
+                  <circle cx="256" cy="248" r="154"/>
+                </clipPath>
+                <clipPath id="frameClip">
+                  <rect x="0" y="0" width="512" height="512"/>
+                </clipPath>
+
+                <!-- Definisi 1 Sudut Rub el Hizb untuk diduplikasi simetris 4 sudut -->
+                <g id="cornerOrnament">
+                  <path d="M18 118 L18 18 L118 18" fill="none" stroke="url(#goldMetal)" stroke-width="3" stroke-linecap="round"/>
+                  <path d="M27 104 L27 27 L104 27" fill="none" stroke="url(#goldMetal)" stroke-width="1.3" opacity="0.85"/>
+                  <!-- Bintang segi delapan (Rub el Hizb) -->
+                  <g transform="translate(52,52)">
+                    <rect x="-15" y="-15" width="30" height="30" fill="none" stroke="url(#goldMetal)" stroke-width="1.8"/>
+                    <rect x="-15" y="-15" width="30" height="30" transform="rotate(45)" fill="none" stroke="url(#goldMetal)" stroke-width="1.8"/>
+                    <circle cx="0" cy="0" r="5" fill="url(#goldMetal)"/>
+                  </g>
+                  <!-- Sulur geometris -->
+                  <path d="M78 27 Q98 48 118 32" fill="none" stroke="url(#goldMetal)" stroke-width="1.4" opacity="0.9"/>
+                  <path d="M27 78 Q48 98 32 118" fill="none" stroke="url(#goldMetal)" stroke-width="1.4" opacity="0.9"/>
+                  <circle cx="118" cy="18" r="3" fill="url(#goldMetal)"/>
+                  <circle cx="18" cy="118" r="3" fill="url(#goldMetal)"/>
+                </g>
+
+                <!-- Bintang 4 titik -->
+                <path id="sparkle4" d="M0 -12 L2.8 -2.8 L12 0 L2.8 2.8 L0 12 L-2.8 2.8 L-12 0 L-2.8 -2.8 Z" fill="#fff3c4" filter="url(#goldGlow)"/>
+              </defs>
+
+              <g class="anim-root" clip-path="url(#frameClip)" style="--speed: 2.9;">
+                <!-- 1. Latar Belakang Full 1:1 Hijau Zamrud & Pola Islami -->
+                <rect x="0" y="0" width="512" height="512" fill="url(#bgEmerald)"/>
+                <rect x="0" y="0" width="512" height="512" fill="url(#islamicLattice)"/>
+
+                <!-- Bingkai Garis Ganda Penuh -->
+                <rect x="10" y="10" width="492" height="492" fill="none" stroke="url(#goldMetal)" stroke-width="2.5" opacity="0.85"/>
+                <rect x="18" y="18" width="476" height="476" fill="none" stroke="url(#goldMetal)" stroke-width="1" opacity="0.45"/>
+
+                <!-- 2. Ornamen 4 Sudut Simetris -->
+                <use href="#cornerOrnament"/>
+                <use href="#cornerOrnament" transform="translate(512, 0) scale(-1, 1)"/>
+                <use href="#cornerOrnament" transform="translate(0, 512) scale(1, -1)"/>
+                <use href="#cornerOrnament" transform="translate(512, 512) scale(-1, -1)"/>
+
+                <!-- Kilau shimmer lembut melintasi bingkai -->
+                <rect class="shimmer-bar" x="0" y="0" width="84" height="512" fill="url(#shimmerGrad)" opacity="0.2" pointer-events="none"/>
+
+                <!-- 3. Cincin Jam Emas Berlapis (Pusat 256, 248) -->
+                <g filter="url(#softShadow)">
+                  <circle cx="256" cy="248" r="196" fill="none" stroke="url(#goldMetal)" stroke-width="16"/>
+                  <circle cx="256" cy="248" r="204" fill="none" stroke="#fff3c4" stroke-width="1.2" opacity="0.65"/>
+                  <circle cx="256" cy="248" r="188" fill="none" stroke="#6c450c" stroke-width="1.4" opacity="0.7"/>
+                  <circle cx="256" cy="248" r="168" fill="none" stroke="url(#goldMetal)" stroke-width="6"/>
+                  <circle cx="256" cy="248" r="158" fill="url(#innerDial)" stroke="url(#goldMetal)" stroke-width="2.2"/>
+                </g>
+
+                <!-- Markah 60 Menit & 12 Jam (dihidrasi langsung ke DOM agar rapi & ikut terekspor) -->
+                <g id="clock-ticks"><line x1="256.00" y1="94.00" x2="256.00" y2="108.00" stroke="#fce899" stroke-width="2.8" stroke-linecap="round" opacity="0.95"/><line x1="271.99" y1="95.84" x2="271.26" y2="102.80" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="287.81" y1="98.34" x2="286.36" y2="105.19" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="303.28" y1="102.49" x2="301.12" y2="109.15" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="318.23" y1="108.23" x2="315.38" y2="114.62" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="333.00" y1="114.63" x2="326.00" y2="126.76" stroke="#fce899" stroke-width="2.8" stroke-linecap="round" opacity="0.95"/><line x1="345.93" y1="124.22" x2="341.82" y2="129.88" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="358.38" y1="134.30" x2="353.69" y2="139.50" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="369.70" y1="145.62" x2="364.50" y2="150.31" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="379.78" y1="158.07" x2="374.12" y2="162.18" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="389.37" y1="171.00" x2="377.24" y2="178.00" stroke="#fce899" stroke-width="2.8" stroke-linecap="round" opacity="0.95"/><line x1="395.77" y1="185.77" x2="389.38" y2="188.62" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="401.51" y1="200.72" x2="394.85" y2="202.88" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="405.66" y1="216.19" x2="398.81" y2="217.64" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="408.16" y1="232.01" x2="401.20" y2="232.74" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="410.00" y1="248.00" x2="396.00" y2="248.00" stroke="#fce899" stroke-width="2.8" stroke-linecap="round" opacity="0.95"/><line x1="408.16" y1="263.99" x2="401.20" y2="263.26" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="405.66" y1="279.81" x2="398.81" y2="278.36" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="401.51" y1="295.28" x2="394.85" y2="293.12" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="395.77" y1="310.23" x2="389.38" y2="307.38" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="389.37" y1="325.00" x2="377.24" y2="318.00" stroke="#fce899" stroke-width="2.8" stroke-linecap="round" opacity="0.95"/><line x1="379.78" y1="337.93" x2="374.12" y2="333.82" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="369.70" y1="350.38" x2="364.50" y2="345.69" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="358.38" y1="361.70" x2="353.69" y2="356.50" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="345.93" y1="371.78" x2="341.82" y2="366.12" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="333.00" y1="381.37" x2="326.00" y2="369.24" stroke="#fce899" stroke-width="2.8" stroke-linecap="round" opacity="0.95"/><line x1="318.23" y1="387.77" x2="315.38" y2="381.38" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="303.28" y1="393.51" x2="301.12" y2="386.85" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="287.81" y1="397.66" x2="286.36" y2="390.81" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="271.99" y1="400.16" x2="271.26" y2="393.20" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="256.00" y1="402.00" x2="256.00" y2="388.00" stroke="#fce899" stroke-width="2.8" stroke-linecap="round" opacity="0.95"/><line x1="240.01" y1="400.16" x2="240.74" y2="393.20" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="224.19" y1="397.66" x2="225.64" y2="390.81" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="208.72" y1="393.51" x2="210.88" y2="386.85" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="193.77" y1="387.77" x2="196.62" y2="381.38" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="179.00" y1="381.37" x2="186.00" y2="369.24" stroke="#fce899" stroke-width="2.8" stroke-linecap="round" opacity="0.95"/><line x1="166.07" y1="371.78" x2="170.18" y2="366.12" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="153.62" y1="361.70" x2="158.31" y2="356.50" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="142.30" y1="350.38" x2="147.50" y2="345.69" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="132.22" y1="337.93" x2="137.88" y2="333.82" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="122.63" y1="325.00" x2="134.76" y2="318.00" stroke="#fce899" stroke-width="2.8" stroke-linecap="round" opacity="0.95"/><line x1="116.23" y1="310.23" x2="122.62" y2="307.38" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="110.49" y1="295.28" x2="117.15" y2="293.12" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="106.34" y1="279.81" x2="113.19" y2="278.36" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="103.84" y1="263.99" x2="110.80" y2="263.26" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="102.00" y1="248.00" x2="116.00" y2="248.00" stroke="#fce899" stroke-width="2.8" stroke-linecap="round" opacity="0.95"/><line x1="103.84" y1="232.01" x2="110.80" y2="232.74" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="106.34" y1="216.19" x2="113.19" y2="217.64" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="110.49" y1="200.72" x2="117.15" y2="202.88" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="116.23" y1="185.77" x2="122.62" y2="188.62" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="122.63" y1="171.00" x2="134.76" y2="178.00" stroke="#fce899" stroke-width="2.8" stroke-linecap="round" opacity="0.95"/><line x1="132.22" y1="158.07" x2="137.88" y2="162.18" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="142.30" y1="145.62" x2="147.50" y2="150.31" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="153.62" y1="134.30" x2="158.31" y2="139.50" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="166.07" y1="124.22" x2="170.18" y2="129.88" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="179.00" y1="114.63" x2="186.00" y2="126.76" stroke="#fce899" stroke-width="2.8" stroke-linecap="round" opacity="0.95"/><line x1="193.77" y1="108.23" x2="196.62" y2="114.62" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="208.72" y1="102.49" x2="210.88" y2="109.15" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="224.19" y1="98.34" x2="225.64" y2="105.19" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/><line x1="240.01" y1="95.84" x2="240.74" y2="102.80" stroke="#d4a238" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/></g>
+
+                <!-- Ikon Mini Matahari & Bulan di Orbit Cincin -->
+                <g transform="translate(108, 174)">
+                  <g class="orbit-icon" style="animation-delay:0.2s">
+                    <circle cx="0" cy="0" r="6" fill="#fae494"/>
+                    <path d="M0 -11 V-8 M0 8 V11 M-11 0 H-8 M8 0 H11 M-7.8 -7.8 L-5.6 -5.6 M5.6 5.6 L7.8 7.8 M-7.8 7.8 L-5.6 5.6 M5.6 -5.6 L7.8 -7.8" stroke="#fae494" stroke-width="1.6" stroke-linecap="round"/>
+                  </g>
+                </g>
+                <g transform="translate(404, 174)">
+                  <g class="orbit-icon" style="animation-delay:1.1s">
+                    <path d="M2 -8 A8.5 8.5 0 1 0 9 5 A6.8 6.8 0 1 1 2 -8 Z" fill="#fae494"/>
+                  </g>
+                </g>
+                <g transform="translate(88, 290)">
+                  <g class="orbit-icon" style="animation-delay:1.9s">
+                    <path d="M2 -7.5 A8 8 0 1 0 8.5 4.5 A6.2 6.2 0 1 1 2 -7.5 Z" fill="#fae494"/>
+                  </g>
+                </g>
+                <g transform="translate(424, 290)">
+                  <g class="orbit-icon" style="animation-delay:2.6s">
+                    <circle cx="0" cy="0" r="5.5" fill="#fae494"/>
+                    <path d="M0 -10 V-7.5 M0 7.5 V10 M-10 0 H-7.5 M7.5 0 H10" stroke="#fae494" stroke-width="1.5" stroke-linecap="round"/>
+                  </g>
+                </g>
+
+                <!-- 8 Kilauan Bintang 4-Titik di Cincin Luar -->
+                <g transform="translate(256, 52)"><use href="#sparkle4" class="twinkle tw-d1"/></g>
+                <g transform="translate(394, 110)"><use href="#sparkle4" class="twinkle tw-d2"/></g>
+                <g transform="translate(452, 248)"><use href="#sparkle4" class="twinkle tw-d3"/></g>
+                <g transform="translate(394, 386)"><use href="#sparkle4" class="twinkle tw-d4"/></g>
+                <g transform="translate(118, 386)"><use href="#sparkle4" class="twinkle tw-d5"/></g>
+                <g transform="translate(60, 248)"><use href="#sparkle4" class="twinkle tw-d6"/></g>
+                <g transform="translate(118, 110)"><use href="#sparkle4" class="twinkle tw-d7"/></g>
+                <g transform="translate(340, 68)"><use href="#sparkle4" class="twinkle tw-d8" transform="scale(0.8)"/></g>
+
+                <!-- 4. Bulan Sabit & Bintang Puncak (Jam 12) -->
+                <g class="crescent-float" transform="translate(256, 62)">
+                  <circle cx="0" cy="0" r="38" fill="url(#haloGold)" class="halo-pulse"/>
+                  <path d="M-8 -28 A30 30 0 1 0 28 16 A24 24 0 1 1 -8 -28 Z" fill="url(#goldMetalVert)" filter="url(#softShadow)"/>
+                  <polygon points="10,-18 13,-9 22,-9 15,-3 17.5,6 10,0.5 2.5,6 5,-3 -2,-9 7,-9" fill="#fff4c4" filter="url(#goldGlow)"/>
+                </g>
+
+                <!-- 5. Area Dalam Dial: Kubah Masjid & Menara Adzan -->
+                <g clip-path="url(#dialClip)">
+                  <!-- Latar cahaya belakang kubah -->
+                  <circle cx="256" cy="238" r="96" fill="url(#haloGold)" opacity="0.22"/>
+
+                  <!-- Gelombang Suara Adzan (Dari Balkon Atas Menara) -->
+                  <g transform="translate(356, 174)">
+                    <!-- Busur Kiri -->
+                    <path d="M-22 -24 A34 34 0 0 0 -22 24" fill="none" stroke="#fce899" stroke-linecap="round" class="adzan-arc adzan-d1"/>
+                    <path d="M-34 -36 A50 50 0 0 0 -34 36" fill="none" stroke="#f7dc7a" stroke-linecap="round" class="adzan-arc adzan-d2"/>
+                    <path d="M-46 -48 A68 68 0 0 0 -46 48" fill="none" stroke="#e5b84b" stroke-linecap="round" class="adzan-arc adzan-d3"/>
+                    <!-- Busur Kanan -->
+                    <path d="M22 -24 A34 34 0 0 1 22 24" fill="none" stroke="#fce899" stroke-linecap="round" class="adzan-arc adzan-d1"/>
+                    <path d="M34 -36 A50 50 0 0 1 34 36" fill="none" stroke="#f7dc7a" stroke-linecap="round" class="adzan-arc adzan-d2"/>
+                    <path d="M46 -48 A68 68 0 0 1 46 48" fill="none" stroke="#e5b84b" stroke-linecap="round" class="adzan-arc adzan-d3"/>
+                    <!-- Burst tambahan saat tombol Picu Gelombang Adzan ditekan -->
+                    <circle id="adzan-burst-ring" cx="0" cy="0" r="32" fill="none" stroke="#fff4c4" stroke-width="5" class="adzan-burst"/>
+                    <circle id="adzan-burst-ring-2" cx="0" cy="0" r="46" fill="none" stroke="#fce899" stroke-width="3.5" class="adzan-burst"/>
+                  </g>
+
+                  <!-- Kubah Masjid Utama (Tengah) -->
+                  <g filter="url(#softShadow)">
+                    <!-- Finial Bulan Sabit Puncak Kubah -->
+                    <line x1="256" y1="138" x2="256" y2="158" stroke="url(#goldMetalVert)" stroke-width="3" stroke-linecap="round"/>
+                    <circle cx="256" cy="144" r="3.5" fill="#fff2b0"/>
+                    <path d="M254 126 A7.5 7.5 0 1 0 262 136 A6 6 0 1 1 254 126 Z" fill="#fff2b0"/>
+
+                    <!-- Badan Kubah -->
+                    <path d="M188 268 C188 205, 224 176, 256 154 C288 176, 324 205, 324 268 Z" fill="url(#domeGold)"/>
+
+                    <!-- Garis rusuk ornamen kubah -->
+                    <g fill="none" stroke="#8a5a10" stroke-width="1.2" opacity="0.45">
+                      <path d="M256 156 C238 186, 226 222, 224 268"/>
+                      <path d="M256 156 C274 186, 286 222, 288 268"/>
+                      <path d="M256 156 C214 192, 200 226, 200 268"/>
+                      <path d="M256 156 C298 192, 312 226, 312 268"/>
+                    </g>
+
+                    <!-- Kilau cahaya diagonal di kubah -->
+                    <g clip-path="url(#domeClip)">
+                      <rect class="dome-shine" x="210" y="148" width="44" height="128" transform="skewX(-18)" fill="url(#shimmerGrad)" opacity="0.45"/>
+                    </g>
+
+                    <!-- Basis Kubah & Deretan Jendela Lengkung Islami -->
+                    <rect x="180" y="266" width="152" height="14" rx="2" fill="url(#goldMetalVert)"/>
+                    <rect x="172" y="280" width="168" height="62" fill="url(#minaretGold)"/>
+                    <rect x="172" y="280" width="168" height="5" fill="#fff2b0" opacity="0.6"/>
+
+                    <!-- Jendela Lengkung -->
+                    <g fill="#083024" stroke="#7c5210" stroke-width="1.2">
+                      <path d="M190 318 V300 A8 8 0 0 1 206 300 V318 Z"/>
+                      <path d="M214 318 V300 A8 8 0 0 1 230 300 V318 Z"/>
+                      <path d="M244 334 V302 A12 12 0 0 1 268 302 V334 Z"/>
+                      <path d="M282 318 V300 A8 8 0 0 1 298 300 V318 Z"/>
+                      <path d="M306 318 V300 A8 8 0 0 1 322 300 V318 Z"/>
+                    </g>
+                  </g>
+
+                  <!-- 6. Menara Masjid Adzan (Sisi Kanan x=356) -->
+                  <g transform="translate(356, 0)" filter="url(#softShadow)">
+                    <!-- Cahaya suar puncak menara -->
+                    <circle cx="0" cy="148" r="14" fill="url(#haloGold)" class="minaret-beacon"/>
+                    <!-- Finial Bulan Sabit -->
+                    <line x1="0" y1="116" x2="0" y2="132" stroke="#fff2b0" stroke-width="2.2"/>
+                    <path d="M-2 106 A6 6 0 1 0 5 114 A4.6 4.6 0 1 1 -2 106 Z" fill="#fff2b0"/>
+                    <!-- Kubah Puncak Menara -->
+                    <path d="M-14 156 C-14 140, -6 132, 0 126 C6 132, 14 140, 14 156 Z" fill="url(#domeGold)"/>
+                    <!-- Leher Balkon Atas -->
+                    <rect x="-12" y="156" width="24" height="32" fill="url(#minaretGold)"/>
+                    <path d="M-5 182 V168 A5 5 0 0 1 5 168 V182 Z" fill="#072b20"/>
+                    <!-- Balkon Melengkung Atas -->
+                    <rect x="-20" y="186" width="40" height="8" rx="3" fill="url(#goldMetalVert)"/>
+                    <path d="M-16 194 L16 194 L12 204 L-12 204 Z" fill="#8f6214"/>
+                    <!-- Batang Tengah Menara -->
+                    <rect x="-15" y="204" width="30" height="128" fill="url(#minaretGold)"/>
+                    <!-- Balkon Bawah -->
+                    <rect x="-22" y="254" width="44" height="7" rx="2.5" fill="url(#goldMetalVert)"/>
+                    <!-- Jendela Lengkung Menara -->
+                    <path d="M-5 244 V220 A5 5 0 0 1 5 220 V244 Z" fill="#072b20"/>
+                    <path d="M-6 298 V272 A6 6 0 0 1 6 272 V298 Z" fill="#072b20"/>
+                  </g>
+                </g>
+
+                <!-- 7. Jarum Jam Emas Berputar (Poros Akurat 256, 248) -->
+                <g filter="url(#softShadow)">
+                  <!-- Jarum Jam (Hour Hand) -->
+                  <g id="hour-hand" class="hand-hour" style="transform: rotate(59.2591deg);">
+                    <path d="M256 248 L250 236 L254 166 L256 156 L258 166 L262 236 Z" fill="url(#goldMetalVert)" stroke="#6e470c" stroke-width="0.9"/>
+                    <circle cx="256" cy="182" r="2.2" fill="#072b20"/>
+                  </g>
+                  <!-- Jarum Menit (Minute Hand) -->
+                  <g id="minute-hand" class="hand-min" style="transform: rotate(351.109deg);">
+                    <path d="M256 248 L252 234 L254.5 134 L256 122 L257.5 134 L260 234 Z" fill="url(#goldMetalVert)" stroke="#6e470c" stroke-width="0.8"/>
+                    <circle cx="256" cy="150" r="1.8" fill="#072b20"/>
+                  </g>
+                  <!-- Jarum Detik Tipis -->
+                  <g id="second-hand" class="hand-sec" style="transform: rotate(186.558deg);">
+                    <line x1="256" y1="274" x2="256" y2="112" stroke="#fff3c4" stroke-width="2" stroke-linecap="round"/>
+                    <circle cx="256" cy="248" r="3" fill="#fff3c4"/>
+                  </g>
+                  <!-- Poros Tengah -->
+                  <circle cx="256" cy="248" r="10.5" fill="url(#goldMetal)" stroke="#6e470c" stroke-width="1.2"/>
+                  <circle cx="256" cy="248" r="4.5" fill="#fff5cc"/>
+                </g>
+
+                <!-- 8. Kalender Sobek Bawah (Angka 1–30) -->
+                <g transform="translate(154, 342)" filter="url(#softShadow)">
+                  <!-- Lapisan Kertas Bawah -->
+                  <rect x="4" y="10" width="196" height="122" rx="11" fill="#cbb582"/>
+                  <!-- Kartu Kalender Utama -->
+                  <path d="M12 8 H192 A12 12 0 0 1 204 20 V106 L180 130 H12 A12 12 0 0 1 0 118 V20 A12 12 0 0 1 12 8 Z" fill="url(#calPaper)" stroke="url(#goldMetal)" stroke-width="2"/>
+                  <!-- Header Emas Kalender -->
+                  <path d="M12 8 H192 A12 12 0 0 1 204 20 V30 H0 V20 A12 12 0 0 1 12 8 Z" fill="url(#calHeader)"/>
+
+                  <!-- Lipatan Sudut Kanan Bawah Melengkung -->
+                  <path d="M180 130 L180 114 A8 8 0 0 1 188 106 L204 106 Z" fill="url(#calCurl)" stroke="#b59452" stroke-width="1"/>
+
+                  <!-- 6 Ring Spiral Pengikat Warna Emas -->
+                  <g fill="none" stroke="url(#goldMetalVert)" stroke-width="4.5" stroke-linecap="round">
+                    <path d="M26 -3 V14"/>
+                    <path d="M56 -3 V14"/>
+                    <path d="M86 -3 V14"/>
+                    <path d="M116 -3 V14"/>
+                    <path d="M146 -3 V14"/>
+                    <path d="M176 -3 V14"/>
+                  </g>
+                  <g fill="#6b440c">
+                    <circle cx="26" cy="16" r="2.6"/>
+                    <circle cx="56" cy="16" r="2.6"/>
+                    <circle cx="86" cy="16" r="2.6"/>
+                    <circle cx="116" cy="16" r="2.6"/>
+                    <circle cx="146" cy="16" r="2.6"/>
+                    <circle cx="176" cy="16" r="2.6"/>
+                  </g>
+
+                  <!-- Grid Angka Kalender 1–30 (dihidrasi rapi oleh JS agar teks tajam & simetris) -->
+                  <g id="calendar-dates"><text x="65.6" y="48.5" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">1</text><text x="90.4" y="48.5" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">2</text><text x="115.2" y="48.5" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">3</text><text x="140.0" y="48.5" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">4</text><text x="164.8" y="48.5" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">5</text><text x="16.0" y="66.7" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">6</text><text x="40.8" y="66.7" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">7</text><text x="65.6" y="66.7" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">8</text><text x="90.4" y="66.7" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">9</text><text x="115.2" y="66.7" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">10</text><text x="140.0" y="66.7" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">11</text><text x="164.8" y="66.7" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">12</text><text x="16.0" y="84.9" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">13</text><text x="40.8" y="84.9" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">14</text><text x="65.6" y="84.9" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">15</text><text x="90.4" y="84.9" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">16</text><text x="115.2" y="84.9" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">17</text><text x="140.0" y="84.9" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">18</text><text x="164.8" y="84.9" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">19</text><text x="16.0" y="103.1" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">20</text><text x="40.8" y="103.1" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">21</text><text x="65.6" y="103.1" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">22</text><text x="90.4" y="103.1" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">23</text><text x="115.2" y="103.1" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">24</text><rect x="130.5" y="92.1" width="19" height="14.5" rx="4" fill="#0d4c39" stroke="#d4a238" stroke-width="1.2" class="date-active-box"/><text x="140.0" y="103.1" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="700" fill="#fce899">25</text><text x="164.8" y="103.1" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">26</text><text x="16.0" y="121.3" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">27</text><text x="40.8" y="121.3" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">28</text><text x="65.6" y="121.3" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">29</text><text x="90.4" y="121.3" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10.2" font-weight="600" fill="#2a2214">30</text></g>
+                </g>
+              </g>
+            </svg>
