@@ -1583,10 +1583,23 @@ void storageTests() {
     expect(tester.takeException(), isNull);
   });
 
-  test('jadwal menampilkan Imsak sebelum Subuh, adzan tetap wajib', () {
-    expect(scheduleDisplayNames.first, 'imsak');
-    expect(scheduleDisplayNames[1], 'subuh');
-    expect(scheduleDisplayNames, hasLength(6));
+  test('jadwal Imsak/Terbit/Dhuha penanda, adzan tetap wajib', () {
+    expect(scheduleDisplayNames, [
+      'imsak',
+      'subuh',
+      'terbit',
+      'dhuha',
+      'dzuhur',
+      'ashar',
+      'maghrib',
+      'isya',
+    ]);
+    // Imsak/Terbit/Dhuha tidak pernah membunyikan adzan: daftar
+    // pemicu adzan hanya lima sholat wajib.
+    expect(adhanPrayerNames, ['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya']);
+    expect(adhanPrayerNames, isNot(contains('imsak')));
+    expect(adhanPrayerNames, isNot(contains('terbit')));
+    expect(adhanPrayerNames, isNot(contains('dhuha')));
     // Countdown adzan tidak pernah menunjuk Imsak: sebelum Imsak
     // pun yang berikutnya adalah Subuh.
     final schedule = PrayerSchedule(
@@ -1609,7 +1622,23 @@ void storageTests() {
       findNextPrayer(schedule, DateTime(2026, 12, 25, 3, 0))?.name,
       'subuh',
     );
+    // Tepat sesudah Imsak pun berikutnya Subuh, bukan Imsak.
+    expect(
+      findNextPrayer(schedule, DateTime(2026, 12, 25, 3, 58))?.name,
+      'subuh',
+    );
+    // Sesudah Terbit/Dhuha berikutnya Dzuhur, bukan Dhuha.
+    expect(
+      findNextPrayer(schedule, DateTime(2026, 12, 25, 5, 30))?.name,
+      'dzuhur',
+    );
+    expect(
+      findNextPrayer(schedule, DateTime(2026, 12, 25, 6, 0))?.name,
+      'dzuhur',
+    );
     expect(schedule.times['imsak'], '03:57');
+    expect(schedule.times['terbit'], '05:24');
+    expect(schedule.times['dhuha'], '05:51');
   });
 
   testWidgets('glyph penanda ayat Arab ter-render dengan Amiri', (

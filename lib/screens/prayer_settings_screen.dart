@@ -1,17 +1,12 @@
 part of '../main.dart';
 
-const _notificationPrayerNames = <String>[
-  'subuh',
-  'dzuhur',
-  'ashar',
-  'maghrib',
-  'isya',
-];
-
-/// Baris jadwal yang ditampilkan: Imsak (dari data Kemenag yang
-/// sama) sebelum Subuh, lalu lima sholat wajib. Imsak hanya
-/// penanda awal puasa, tidak ikut countdown/adzan.
-const scheduleDisplayNames = <String>['imsak', ..._notificationPrayerNames];
+/// Baris jadwal yang ditampilkan, urut waktu: Imsak, Subuh,
+/// Terbit, Dhuha, Dzuhur, Ashar, Maghrib, Isya. Semua dari data
+/// Kemenag yang sama (API menyediakan terbit dan dhuha, divalidasi
+/// di PrayerSchedule.fromApi). Imsak/Terbit/Dhuha hanya penanda:
+/// tidak ikut countdown sholat wajib dan tidak bunyi adzan
+/// (lihat adhanPrayerNames).
+const scheduleDisplayNames = PrayerSchedule.names;
 
 class PrayerSettingsScreen extends StatefulWidget {
   const PrayerSettingsScreen({super.key, required this.repository});
@@ -839,7 +834,7 @@ PrayerMoment? findNextPrayer(PrayerSchedule schedule, DateTime now) {
   );
   if (scheduleDate != currentDate) return null;
 
-  for (final name in _notificationPrayerNames) {
+  for (final name in adhanPrayerNames) {
     final parts = schedule.times[name]!.split(':');
     final target = DateTime(
       now.year,

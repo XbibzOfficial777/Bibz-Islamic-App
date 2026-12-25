@@ -12,6 +12,17 @@ class PrayerCity {
   );
 }
 
+/// Lima sholat wajib yang membunyikan adzan. Imsak, Terbit, dan
+/// Dhuha hanya penanda di jadwal: tidak pernah masuk daftar ini,
+/// jadi tidak ada jalur alarm/notifikasi adzan untuk ketiganya.
+const adhanPrayerNames = <String>[
+  'subuh',
+  'dzuhur',
+  'ashar',
+  'maghrib',
+  'isya',
+];
+
 class PrayerSchedule {
   const PrayerSchedule({
     required this.cityId,
@@ -394,7 +405,7 @@ class PrayerReminderService {
     required int dayOffset,
   }) {
     final alarms = <Map<String, Object>>[];
-    for (final name in const ['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya']) {
+    for (final name in adhanPrayerNames) {
       final parts = schedule.times[name]!.split(':');
       final scheduled = _atDeviceLocalTime(
         schedule.date,
@@ -431,7 +442,7 @@ class PrayerReminderService {
     }
     if (clearExisting) await plugin.cancelAll();
     final now = _now();
-    for (final name in const ['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya']) {
+    for (final name in adhanPrayerNames) {
       final parts = schedule.times[name]!.split(':');
       final hour = int.parse(parts[0]);
       final minute = int.parse(parts[1]);
@@ -597,13 +608,7 @@ class PrayerReminderService {
   ) async {
     final now = DateTime.now();
     for (final schedule in schedules) {
-      for (final name in const [
-        'subuh',
-        'dzuhur',
-        'ashar',
-        'maghrib',
-        'isya',
-      ]) {
+      for (final name in adhanPrayerNames) {
         final parts = schedule.times[name]!.split(':');
         final trigger = DateTime(
           schedule.date.year,
@@ -660,6 +665,10 @@ class PrayerReminderService {
         return 'Imsak';
       case 'subuh':
         return 'Subuh';
+      case 'terbit':
+        return 'Terbit';
+      case 'dhuha':
+        return 'Dhuha';
       case 'dzuhur':
         return 'Dzuhur';
       case 'ashar':
