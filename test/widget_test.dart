@@ -1181,7 +1181,8 @@ void storageTests() {
     );
     expect(hatTransform().transform, Matrix4.identity());
     await tester.tap(find.byKey(const ValueKey('santa-hat')));
-    await tester.pump(const Duration(milliseconds: 120));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
     // Di tengah ayunan transform berubah (rotasi/skala spring).
     expect(hatTransform().transform, isNot(Matrix4.identity()));
     await tester.pumpAndSettle();
