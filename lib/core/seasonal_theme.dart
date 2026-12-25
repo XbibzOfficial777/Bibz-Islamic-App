@@ -181,19 +181,63 @@ SeasonalState resolveSeasonalState(
 /// Dekorasi vektor ringan khas tiap momen, digambar custom painter
 /// (tanpa berkas gambar): topi Natal, bulan sabit + bintang
 /// Ramadan, ketupat Idul Fitri, kubah Idul Adha/Jumat.
-class SeasonalDecoration extends StatelessWidget {
+class SeasonalDecoration extends StatefulWidget {
   const SeasonalDecoration({super.key, required this.moment, this.size = 40});
 
   final SeasonalMoment moment;
   final double size;
 
   @override
+  State<SeasonalDecoration> createState() => _SeasonalDecorationState();
+}
+
+class _SeasonalDecorationState extends State<SeasonalDecoration>
+    with SingleTickerProviderStateMixin {
+  /// Ayunan topi Natal saat disentuh: spring elastic, transform
+  /// saja (rotasi + skala), tanpa repaint dekorasi lain.
+  late final AnimationController _bounce = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 750),
+  );
+
+  @override
+  void dispose() {
+    _bounce.dispose();
+    super.dispose();
+  }
+
+  void _onTap() {
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    _bounce.forward(from: 0);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (moment == SeasonalMoment.none) return const SizedBox.shrink();
-    return IgnorePointer(
-      child: CustomPaint(
-        size: Size.square(size),
-        painter: _SeasonalDecorationPainter(moment),
+    if (widget.moment == SeasonalMoment.none) {
+      return const SizedBox.shrink();
+    }
+    final paint = CustomPaint(
+      size: Size.square(widget.size),
+      painter: _SeasonalDecorationPainter(widget.moment),
+    );
+    if (widget.moment != SeasonalMoment.christmas) {
+      return IgnorePointer(child: paint);
+    }
+    return GestureDetector(
+      key: const ValueKey('santa-hat'),
+      behavior: HitTestBehavior.opaque,
+      onTap: _onTap,
+      child: AnimatedBuilder(
+        animation: _bounce,
+        builder: (context, child) {
+          final t = Curves.elasticOut.transform(_bounce.value);
+          final swing = math.sin(t * math.pi) * (1 - _bounce.value);
+          return Transform.rotate(
+            angle: swing * 0.35,
+            child: Transform.scale(scale: 1 + swing * 0.18, child: child),
+          );
+        },
+        child: paint,
       ),
     );
   }
@@ -484,12 +528,24 @@ class _SnowfallOverlayState extends State<SnowfallOverlay>
 }
 
 class _Snowflake {
-  const _Snowflake(this.x, this.radius, this.speed, this.phase, this.drift);
+  const _Snowflake(
+    this.x,
+    this.radius,
+    this.speed,
+    this.phase,
+    this.drift,
+    this.spin,
+  );
   final double x;
+
+  /// Jari-jari keping snowflake, bervariasi kecil sampai besar.
   final double radius;
   final double speed;
   final double phase;
   final double drift;
+
+  /// Kecepatan putar keping (radian per siklus), pelan.
+  final double spin;
 
   static List<_Snowflake> generate(int count) {
     final random = math.Random(42);
@@ -497,10 +553,11 @@ class _Snowflake {
       count,
       (_) => _Snowflake(
         random.nextDouble(),
-        1.2 + random.nextDouble() * 2.6,
+        3 + random.nextDouble() * 8,
         0.5 + random.nextDouble() * 0.9,
         random.nextDouble(),
         0.5 + random.nextDouble(),
+        (random.nextDouble() - 0.5) * 2.4,
       ),
     );
   }
@@ -515,8 +572,12 @@ class _SnowPainter extends CustomPainter {
        // Tiga tingkat alpha dihitung sekali, bukan per keping
        // per frame.
        _paints = [
-         for (final alpha in const [0.45, 0.65, 0.85])
-           Paint()..color = color.withValues(alpha: alpha),
+         for (final alpha in const [0.5, 0.7, 0.9])
+           Paint()
+             ..color = color.withValues(alpha: alpha)
+             ..style = PaintingStyle.stroke
+             ..strokeWidth = 0.16
+             ..strokeCap = StrokeCap.round,
        ],
        super(repaint: repaint);
 
@@ -524,6 +585,37 @@ class _SnowPainter extends CustomPainter {
   final Color color;
   final ValueNotifier<double> _progress;
   final List<Paint> _paints;
+
+  /// Path snowflake satuan (jari-jari 1, enam lengan bercabang)
+  /// dibuat sekali dan dipakai ulang semua keping: per keping
+  /// hanya translate/rotate/scale + drawPath, tanpa widget dan
+  /// tanpa path baru per frame.
+  static final Path _flakePath = _buildFlakePath();
+
+  static Path _buildFlakePath() {
+    final path = Path();
+    for (var arm = 0; arm < 6; arm++) {
+      final angle = arm * math.pi / 3;
+      final dx = math.cos(angle);
+      final dy = math.sin(angle);
+      path
+        ..moveTo(0, 0)
+        ..lineTo(dx, dy);
+      // Dua cabang miring di tiap lengan.
+      for (final at in const [0.45, 0.72]) {
+        for (final side in const [-1, 1]) {
+          final branchAngle = angle + side * 0.7;
+          path
+            ..moveTo(dx * at, dy * at)
+            ..lineTo(
+              dx * at + math.cos(branchAngle) * 0.32,
+              dy * at + math.sin(branchAngle) * 0.32,
+            );
+        }
+      }
+    }
+    return path;
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -535,7 +627,13 @@ class _SnowPainter extends CustomPainter {
       final x =
           (flake.x + math.sin((t + flake.phase) * 6.28 * flake.drift) * 0.015) *
           size.width;
-      canvas.drawCircle(Offset(x, y), flake.radius, _paints[i % 3]);
+      canvas
+        ..save()
+        ..translate(x, y)
+        ..rotate(flake.phase * 6.28 + t * flake.spin)
+        ..scale(flake.radius)
+        ..drawPath(_flakePath, _paints[i % 3])
+        ..restore();
     }
   }
 

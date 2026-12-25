@@ -1157,6 +1157,38 @@ void storageTests() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('topi Natal disentuh bergerak lalu kembali', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SeasonalDecoration(
+              moment: SeasonalMoment.christmas,
+              size: 80,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    Transform hatTransform() => tester.widget<Transform>(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('santa-hat')),
+            matching: find.byType(Transform),
+          )
+          .first,
+    );
+    expect(hatTransform().transform, Matrix4.identity());
+    await tester.tap(find.byKey(const ValueKey('santa-hat')));
+    await tester.pump(const Duration(milliseconds: 200));
+    // Di tengah ayunan transform berubah (rotasi/skala spring).
+    expect(hatTransform().transform, isNot(Matrix4.identity()));
+    await tester.pumpAndSettle();
+    expect(hatTransform().transform, Matrix4.identity());
+    expect(tester.takeException(), isNull);
+  });
+
   test('pasaran jawa dari jangkar terverifikasi', () {
     // Jangkar: 17 Agustus 1945 = Jumat Legi (Proklamasi).
     expect(pasaranName(DateTime(1945, 8, 17)), 'Legi');
@@ -1387,15 +1419,7 @@ void storageTests() {
         ),
       );
       await tester.pumpAndSettle();
-      debugPrint(
-      tester
-          .widgetList<Text>(find.byType(Text))
-          .map((w) => w.data)
-          .whereType<String>()
-          .take(20)
-          .join(' | '),
-    );
-    expect(find.textContaining('Halaman 1/'), findsWidgets);
+      expect(find.textContaining('Halaman 1/'), findsWidgets);
       expect(find.text('Putar surah'), findsOneWidget);
       expect(find.textContaining('Makkiyah'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -1421,19 +1445,19 @@ void storageTests() {
     ).join(' ');
     await store.saveSurah(
       Surah(
-        number: 3,
-        nameArabic: 'آل عمران',
-        nameLatin: "Ali 'Imran",
-        meaning: 'Keluarga Imran',
-        revelationType: 'Medinan',
-        description: 'Keluarga Imran',
+        number: 1,
+        nameArabic: 'الفاتحة',
+        nameLatin: 'Al-Fatihah',
+        meaning: 'Pembukaan',
+        revelationType: 'Meccan',
+        description: 'Pembukaan',
         ayahs: [
           Ayah(
-            number: 7,
+            number: 1,
             arabic: longArabic,
             transliteration: 'Huwa',
             translation: longTranslation,
-            juz: 3,
+            juz: 1,
           ),
         ],
       ),
@@ -1447,8 +1471,8 @@ void storageTests() {
         theme: ThemeData(brightness: Brightness.dark, useMaterial3: true),
         home: ReaderScreen(
           repository: repository,
-          number: 3,
-          initialAyah: 7,
+          number: 1,
+          initialAyah: 1,
           appearance: const QuranXAppearance(),
           audio: AudioController(),
         ),
@@ -1466,7 +1490,7 @@ void storageTests() {
           .first,
     );
     await tester.pumpAndSettle();
-    expect(find.text('QS. 3:7'), findsOneWidget);
+    expect(find.text('QS. 1:1'), findsOneWidget);
     // Tombol aksi terlihat tanpa scroll, di dalam layar 360x640.
     for (final label in ['Putar audio', 'Bookmark', 'Tandai terakhir dibaca']) {
       final finder = find.text(label);
