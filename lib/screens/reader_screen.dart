@@ -374,9 +374,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
                           }
                         },
                         child: const Text('Tandai terakhir dibaca'),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
