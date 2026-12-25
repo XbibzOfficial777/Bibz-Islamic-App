@@ -5,7 +5,7 @@ part of '../main.dart';
 /// fallback bila versi terpasang dari Android tidak terbaca.
 /// Bug 1.8.7: konstanta ini tertinggal di 1.8.6 sehingga app yang
 /// sudah 1.8.7 terus ditawari update 1.8.7 dan cleanup APK tidak jalan.
-const appVersion = '1.8.15';
+const appVersion = '1.8.16';
 const _updateRepo = 'XbibzOfficial777/QuranX';
 
 const _updaterChannel = MethodChannel('quranx/updater');
@@ -574,8 +574,28 @@ class UpdateDownloader {
   void dispose() => _client.close();
 }
 
-/// Cek update realtime dari GitHub Releases: berkala saat app terbuka
+/// Cek update realtime dari GitHub Releases saat app terbuka
 /// dan setiap kembali ke foreground, tanpa tutup-buka aplikasi.
+///
+/// Pelajaran bug trigger 1.8.13/1.8.15 (rilis publish tapi tawaran
+/// tidak muncul di HP): versi lama menelan SEMUA kegagalan diam-diam
+/// (catch-all + non-200 -> null tanpa log), padahal endpoint
+/// api.github.com unauthenticated hanya 60 request/jam per IP dan
+/// IP seluler Indonesia umumnya CGNAT berbagi — polling 2 menit
+/// gampang kena 403 rate-limit dan tidak ada yang tahu. Selain itu
+/// versi ditandai "sudah ditawari" di dalam check(), sebelum sheet
+/// benar-benar tampil, sehingga tawaran bisa hangus 30 menit tanpa
+/// pernah dilihat user. Perbaikannya:
+/// 1. Setiap hasil cek dicatat (lastDiagnostic + Log kesalahan
+///    saat gagal/berubah), tidak ada kegagalan diam-diam.
+/// 2. API gagal (403/429/jaringan): pakai body cache bila berisi
+///    versi lebih baru, lalu fallback redirect
+///    github.com/.../releases/latest yang tidak kena rate limit
+///    API; aset dibangun dari pola URL unduhan resmi.
+/// 3. "Sudah ditawari" hanya ditandai UI lewat markOffered()
+///    setelah sheet benar-benar tampil; jeda tampil ulang 10 menit.
+/// 4. Cache ETag+body disimpan atomik satu kunci; 304 tanpa body
+///    diulang tanpa syarat, bukan menyerah.
 class UpdateChecker {
   UpdateChecker({
     http.Client? client,
@@ -592,12 +612,23 @@ class UpdateChecker {
   final DateTime Function() _now;
   String? _lastOfferedVersion;
   DateTime? _lastOfferedAt;
+  DateTime? _apiBlockedUntil;
+  Future<AppUpdate?>? _inFlight;
+  String? _lastDiagnostic;
+  String? _lastLoggedDiagnostic;
 
-  static const _etagKey = 'update_release_etag_v1';
-  static const _cachedBodyKey = 'update_release_body_v1';
+  /// Hasil cek terakhir dalam bahasa manusia, untuk Log kesalahan
+  /// dan tombol "Cek update" manual. Tidak pernah menelan error.
+  String? get lastDiagnostic => _lastDiagnostic;
 
+  static const _cacheKey = 'update_release_cache_v2';
+  static const _legacyEtagKey = 'update_release_etag_v1';
+  static const _legacyBodyKey = 'update_release_body_v1';
   static const _snoozedVersionKey = 'update_snoozed_version';
   static const _snoozedAtKey = 'update_snoozed_at_ms';
+
+  /// Jeda tampil ulang setelah sheet ditutup tanpa "Nanti".
+  static const reofferAfter = Duration(minutes: 10);
 
   /// User menekan "Nanti": jangan ganggu lagi untuk versi yang sama
   /// selama 24 jam (cek berkala/resume tidak memunculkan sheet lagi).
@@ -615,74 +646,308 @@ class UpdateChecker {
     return elapsed >= 0 && elapsed < const Duration(hours: 24).inMilliseconds;
   }
 
-  Future<AppUpdate?> check({bool force = false}) async {
-    try {
-      // Conditional request ETag: cek berkala 2 menit tetap
-      // ringan, jawaban 304 memakai body cache dan tidak
-      // menghabiskan kuota API GitHub.
-      final etag = preferences?.getString(_etagKey);
-      final response = await _client
-          .get(
-            Uri.parse(
-              'https://api.github.com/repos/$_updateRepo/releases/latest',
-            ),
-            headers: {
-              'accept': 'application/vnd.github+json',
-              if (etag != null && etag.isNotEmpty) 'if-none-match': etag,
-            },
-          )
-          .timeout(const Duration(seconds: 15));
-      final String rawBody;
-      if (response.statusCode == 304) {
-        final cached = preferences?.getString(_cachedBodyKey);
-        if (cached == null || cached.isEmpty) return null;
-        rawBody = cached;
-      } else if (response.statusCode == 200) {
-        rawBody = response.body;
-        final newEtag = response.headers['etag'];
-        if (newEtag != null && newEtag.isNotEmpty) {
-          await preferences?.setString(_etagKey, newEtag);
-          await preferences?.setString(_cachedBodyKey, rawBody);
-        }
-      } else {
-        return null;
+  /// Dipanggil UI HANYA setelah sheet update benar-benar tampil.
+  /// Sebelum ini check() menandai sendiri, sehingga tawaran bisa
+  /// hangus tanpa pernah dilihat user.
+  void markOffered(String version) {
+    _lastOfferedVersion = version;
+    _lastOfferedAt = _now();
+  }
+
+  bool _suppressed(String version, {required bool force}) {
+    if (force) return false;
+    if (_isSnoozed(version)) return true;
+    return _lastOfferedVersion == version &&
+        _lastOfferedAt != null &&
+        _now().difference(_lastOfferedAt!) < reofferAfter;
+  }
+
+  void _diagnose(String message, {bool log = false}) {
+    _lastDiagnostic = message;
+    if (log && message != _lastLoggedDiagnostic) {
+      _lastLoggedDiagnostic = message;
+      DiagnosticLog.recordInfo(message, context: 'updater.check');
+    }
+  }
+
+  ({String? etag, String? body}) _readCache() {
+    final prefs = preferences;
+    if (prefs == null) return (etag: null, body: null);
+    final raw = prefs.getString(_cacheKey);
+    if (raw != null) {
+      try {
+        final map = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+        return (etag: map['etag'] as String?, body: map['body'] as String?);
+      } catch (_) {
+        // Cache rusak: abaikan, cek berikutnya mengisi ulang.
       }
-      final body = jsonDecode(rawBody) as Map<String, dynamic>;
-      final tag = (body['tag_name'] as String? ?? '').trim();
-      if (tag.isEmpty) return null;
-      final installed = await _installedVersionProvider();
-      // Sudah di versi terbaru (atau lebih baru): tidak ditawari lagi.
-      if (compareVersions(tag, installed) <= 0) return null;
-      final version = tag.replaceFirst(RegExp(r'^v'), '');
-      // Snooze "Nanti" hanya menahan versi yang di-snooze;
-      // versi yang lebih baru tetap muncul.
-      if (!force && _isSnoozed(version)) return null;
-      // Sheet yang ditutup tanpa "Nanti" tidak mengunci sesi:
-      // versi sama ditawari lagi setelah 30 menit, versi lebih
-      // baru langsung muncul.
-      if (!force &&
-          _lastOfferedVersion == version &&
-          _lastOfferedAt != null &&
-          _now().difference(_lastOfferedAt!) < const Duration(minutes: 30)) {
-        return null;
-      }
-      _lastOfferedVersion = version;
-      _lastOfferedAt = _now();
-      return AppUpdate(
-        version: version,
-        releaseUrl:
-            body['html_url'] as String? ??
-            'https://github.com/$_updateRepo/releases',
-        notes: (body['body'] as String? ?? '').trim(),
-        assets: [
-          for (final item in (body['assets'] as List? ?? const []))
-            UpdateAsset.fromJson(Map<String, dynamic>.from(item as Map)),
-        ],
+    }
+    // Migrasi cache format lama (dua kunci terpisah).
+    return (
+      etag: prefs.getString(_legacyEtagKey),
+      body: prefs.getString(_legacyBodyKey),
+    );
+  }
+
+  Future<void> _writeCache(String? etag, String body) async {
+    // Satu kunci atomik: ETag dan body tidak bisa terpisah
+    // (ETag baru + body lama = 304 selamanya berisi versi lama).
+    await preferences?.setString(
+      _cacheKey,
+      jsonEncode({'etag': etag, 'body': body}),
+    );
+  }
+
+  /// Parse body release API menjadi tawaran, atau null beserta
+  /// alasan yang tercatat di lastDiagnostic.
+  AppUpdate? _offerFromBody(
+    String rawBody, {
+    required String installed,
+    required bool force,
+    required String source,
+  }) {
+    final body = jsonDecode(rawBody) as Map<String, dynamic>;
+    final tag = (body['tag_name'] as String? ?? '').trim();
+    if (tag.isEmpty) {
+      _diagnose('Cek update ($source): tag release kosong.', log: true);
+      return null;
+    }
+    final version = tag.replaceFirst(RegExp(r'^v'), '');
+    if (compareVersions(tag, installed) <= 0) {
+      _diagnose(
+        'Cek update ($source): terpasang $installed, terbaru $version.',
       );
-    } catch (_) {
+      return null;
+    }
+    if (_suppressed(version, force: force)) {
+      _diagnose(
+        'Cek update ($source): $version tersedia tapi sedang '
+        'di-snooze/jeda tampil ulang.',
+      );
+      return null;
+    }
+    _diagnose(
+      'Cek update ($source): update $version tersedia '
+      '(terpasang $installed).',
+      log: true,
+    );
+    return AppUpdate(
+      version: version,
+      releaseUrl:
+          body['html_url'] as String? ??
+          'https://github.com/$_updateRepo/releases',
+      notes: (body['body'] as String? ?? '').trim(),
+      assets: [
+        for (final item in (body['assets'] as List? ?? const []))
+          UpdateAsset.fromJson(Map<String, dynamic>.from(item as Map)),
+      ],
+    );
+  }
+
+  /// Fallback tanpa API: github.com/.../releases/latest me-redirect
+  /// ke /releases/tag/vX.Y.Z dan tidak kena rate limit API.
+  /// Aset dibangun dari pola URL unduhan resmi yang stabil.
+  Future<AppUpdate?> _offerFromRedirect({
+    required String installed,
+    required bool force,
+  }) async {
+    final request = http.Request(
+      'GET',
+      Uri.parse('https://github.com/$_updateRepo/releases/latest'),
+    )..followRedirects = false;
+    request.headers['user-agent'] = _userAgent;
+    final response = await _client
+        .send(request)
+        .timeout(const Duration(seconds: 15));
+    await response.stream.drain<void>().timeout(
+      const Duration(seconds: 15),
+      onTimeout: () {},
+    );
+    final location = response.headers['location'] ?? '';
+    final match = RegExp(r'/releases/tag/(v[^/]+)$').firstMatch(location);
+    if (match == null) {
+      _diagnose(
+        'Cek update (redirect): HTTP ${response.statusCode}, '
+        'tidak ada tag tujuan.',
+        log: true,
+      );
+      return null;
+    }
+    final tag = match.group(1)!;
+    final version = tag.replaceFirst(RegExp(r'^v'), '');
+    if (compareVersions(tag, installed) <= 0) {
+      _diagnose(
+        'Cek update (redirect): terpasang $installed, terbaru $version.',
+      );
+      return null;
+    }
+    if (_suppressed(version, force: force)) {
+      _diagnose(
+        'Cek update (redirect): $version tersedia tapi sedang '
+        'di-snooze/jeda tampil ulang.',
+      );
+      return null;
+    }
+    _diagnose(
+      'Cek update (redirect): update $version tersedia '
+      '(terpasang $installed).',
+      log: true,
+    );
+    const names = [
+      'quranx-arm64-release.apk',
+      'quranx-armv7-release.apk',
+      'quranx-x86_64-release.apk',
+      'quranx-universal-release.apk',
+      'SHA256SUMS.txt',
+    ];
+    return AppUpdate(
+      version: version,
+      releaseUrl: 'https://github.com/$_updateRepo/releases/tag/$tag',
+      notes:
+          'Catatan rilis lengkap ada di halaman GitHub Release '
+          'QuranX $version.',
+      assets: [
+        for (final name in names)
+          UpdateAsset(
+            name: name,
+            url:
+                'https://github.com/$_updateRepo/releases/download/'
+                '$tag/$name',
+            size: 0,
+          ),
+      ],
+    );
+  }
+
+  static const _userAgent =
+      'QuranX/$appVersion (Android; '
+      '+https://github.com/XbibzOfficial777/QuranX)';
+
+  Future<AppUpdate?> check({bool force = false}) {
+    // Timer berkala + resume bisa memanggil bersamaan; satu
+    // request saja yang jalan, hasilnya dipakai bersama.
+    final running = _inFlight;
+    if (running != null) return running;
+    final future = _check(force: force);
+    _inFlight = future;
+    return future.whenComplete(() {
+      if (identical(_inFlight, future)) _inFlight = null;
+    });
+  }
+
+  Future<AppUpdate?> _check({required bool force}) async {
+    final installed = await _installedVersionProvider();
+    final blockedUntil = _apiBlockedUntil;
+    if (blockedUntil == null || !_now().isBefore(blockedUntil)) {
+      try {
+        final offer = await _checkViaApi(installed: installed, force: force);
+        if (offer != null) return offer;
+        // API menjawab otoritatif (sudah terbaru/snooze): selesai.
+        if (_apiAnswered) return null;
+      } catch (error) {
+        _diagnose('Cek update (API) gagal: $error', log: true);
+      }
+    } else {
+      _diagnose(
+        'Cek update: API GitHub sedang rate-limit sampai '
+        '$blockedUntil, memakai jalur redirect.',
+        log: true,
+      );
+    }
+    // Jalur cadangan: body cache yang mungkin berisi versi baru,
+    // lalu redirect github.com yang bebas rate limit API.
+    final cachedBody = _readCache().body;
+    if (cachedBody != null && cachedBody.isNotEmpty) {
+      try {
+        final offer = _offerFromBody(
+          cachedBody,
+          installed: installed,
+          force: force,
+          source: 'cache',
+        );
+        if (offer != null) return offer;
+      } catch (_) {
+        // Cache rusak tidak boleh menghalangi jalur redirect.
+      }
+    }
+    try {
+      return await _offerFromRedirect(installed: installed, force: force);
+    } catch (error) {
+      _diagnose('Cek update (redirect) gagal: $error', log: true);
       return null;
     }
   }
+
+  bool _apiAnswered = false;
+
+  Future<AppUpdate?> _checkViaApi({
+    required String installed,
+    required bool force,
+  }) async {
+    _apiAnswered = false;
+    final cache = _readCache();
+    var response = await _apiGet(cache.etag);
+    if (response.statusCode == 304) {
+      final cachedBody = cache.body;
+      if (cachedBody != null && cachedBody.isNotEmpty) {
+        _apiAnswered = true;
+        return _offerFromBody(
+          cachedBody,
+          installed: installed,
+          force: force,
+          source: 'API 304',
+        );
+      }
+      // 304 tapi body cache hilang: ulangi tanpa syarat, jangan
+      // menyerah (dulu ini mengembalikan null selamanya).
+      response = await _apiGet(null);
+    }
+    if (response.statusCode == 200) {
+      await _writeCache(response.headers['etag'], response.body);
+      _apiAnswered = true;
+      return _offerFromBody(
+        response.body,
+        installed: installed,
+        force: force,
+        source: 'API',
+      );
+    }
+    if (response.statusCode == 403 || response.statusCode == 429) {
+      // Rate limit unauthenticated 60/jam per IP; hormati reset-nya
+      // dan jangan bakar kuota dengan polling buta.
+      final reset = int.tryParse(response.headers['x-ratelimit-reset'] ?? '');
+      final retryAfter = int.tryParse(response.headers['retry-after'] ?? '');
+      _apiBlockedUntil = reset != null
+          ? DateTime.fromMillisecondsSinceEpoch(reset * 1000)
+          : _now().add(
+              retryAfter != null
+                  ? Duration(seconds: retryAfter)
+                  : const Duration(minutes: 15),
+            );
+      _diagnose(
+        'Cek update (API): HTTP ${response.statusCode} rate-limit, '
+        'jeda API sampai $_apiBlockedUntil.',
+        log: true,
+      );
+      return null;
+    }
+    _diagnose(
+      'Cek update (API): HTTP ${response.statusCode} tidak terduga.',
+      log: true,
+    );
+    return null;
+  }
+
+  Future<http.Response> _apiGet(String? etag) => _client
+      .get(
+        Uri.parse('https://api.github.com/repos/$_updateRepo/releases/latest'),
+        headers: {
+          'accept': 'application/vnd.github+json',
+          'user-agent': _userAgent,
+          if (etag != null && etag.isNotEmpty) 'if-none-match': etag,
+        },
+      )
+      .timeout(const Duration(seconds: 15));
 
   void dispose() => _client.close();
 }
