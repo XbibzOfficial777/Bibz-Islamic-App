@@ -680,15 +680,15 @@ void main() {
     expect(find.text('full stack trace'), findsNothing);
     for (
       var i = 0;
-      i < 6 && find.text('Report Issue').evaluate().isEmpty;
+      i < 6 && find.text('Laporkan masalah').evaluate().isEmpty;
       i++
     ) {
       await tester.drag(find.byType(ListView).first, const Offset(0, -400));
       await tester.pump(const Duration(milliseconds: 200));
     }
     expect(find.text('Kirim laporan via email'), findsWidgets);
-    expect(find.text('Copy Full Error Log'), findsWidgets);
-    expect(find.text('Report Issue'), findsWidgets);
+    expect(find.text('Salin log lengkap'), findsWidgets);
+    expect(find.text('Laporkan masalah'), findsWidgets);
   });
 
   testWidgets('QuranX home displays the Quran navigation', (
@@ -1153,6 +1153,59 @@ void storageTests() {
     );
     await tester.pump();
     expect(find.byType(SeasonalDecoration), findsNWidgets(5));
+    expect(tester.takeException(), isNull);
+  });
+
+  test('pasaran jawa dari jangkar terverifikasi', () {
+    // Jangkar: 17 Agustus 1945 = Jumat Legi (Proklamasi).
+    expect(pasaranName(DateTime(1945, 8, 17)), 'Legi');
+    expect(formatDateId(DateTime(1945, 8, 17)), 'Jumat Legi, 17 Agustus 1945');
+    // Contoh terverifikasi: 25 Desember 2026 = Jumat Legi.
+    expect(pasaranName(DateTime(2026, 12, 25)), 'Legi');
+    expect(
+      formatDateId(DateTime(2026, 12, 25)),
+      'Jumat Legi, 25 Desember 2026',
+    );
+    // Siklus berurutan Legi, Pahing, Pon, Wage, Kliwon.
+    expect(pasaranName(DateTime(2026, 12, 26)), 'Pahing');
+    expect(pasaranName(DateTime(2026, 12, 27)), 'Pon');
+    expect(pasaranName(DateTime(2026, 12, 28)), 'Wage');
+    expect(pasaranName(DateTime(2026, 12, 29)), 'Kliwon');
+    expect(pasaranName(DateTime(2026, 12, 30)), 'Legi');
+    // Hijriah tabular app untuk hari yang sama.
+    expect(formatHijriId(DateTime(2026, 12, 25)), '15 Rajab 1448 H');
+  });
+
+  test('libur nasional fallback nyata termasuk natal', () {
+    final holidays = fallbackHolidays(2026);
+    final christmas = holidayOn(holidays, DateTime(2026, 12, 25));
+    expect(christmas?.name, 'Hari Raya Natal');
+    expect(christmas?.isNational, isTrue);
+    expect(
+      holidayOn(holidays, DateTime(2026, 8, 17))?.name,
+      'Hari Kemerdekaan RI',
+    );
+    expect(holidayOn(holidays, DateTime(2026, 12, 22)), isNull);
+    final next = nextHoliday(holidays, DateTime(2026, 12, 22));
+    expect(next?.date, DateTime(2026, 12, 25));
+    // Idul Fitri tabular 1 Syawal 1447 H jatuh di 2026.
+    expect(holidays.any((h) => h.name.contains('Idul Fitri')), isTrue);
+  });
+
+  testWidgets('calendar sheet marks today and lists holidays', (tester) async {
+    tester.view.physicalSize = const Size(360, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: CalendarSheet(initialMonth: DateTime(2026, 12))),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Desember 2026'), findsOneWidget);
+    expect(find.textContaining('Hari ini:'), findsOneWidget);
+    // Pasaran tampil di tiap tanggal, termasuk Legi.
+    expect(find.text('Legi'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 }

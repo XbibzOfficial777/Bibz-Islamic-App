@@ -444,6 +444,10 @@ class HomeScreen extends StatefulWidget {
   final QuranXAppearance appearance;
   final SeasonalState seasonal;
 
+  /// Bila ada, banner menampilkan tanggal lengkap hari ini
+  /// (hari, pasaran, Masehi, Hijriah, catatan libur).
+  final SharedPreferences? preferences;
+
   /// Tema hari ini untuk label "Nonaktifkan Tema ..." di Pengaturan.
   final SeasonalState todaySeasonal;
   final Future<void> Function(QuranXAppearance) onAppearanceChanged;
@@ -878,6 +882,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _MosqueBanner(
           active: tab == 0,
           seasonal: widget.seasonal,
+          preferences: widget.repository.store.preferences,
           savedCityName: savedCity?.name,
           onOpenPrayer: () => Navigator.push(
             context,
@@ -1141,6 +1146,7 @@ class _MosqueBanner extends StatefulWidget {
     this.savedCityName,
     this.active = true,
     this.seasonal = SeasonalState.none,
+    this.preferences,
   });
 
   /// Null = banner hanya menampilkan lokasi, tanpa tombol aksi
@@ -1228,6 +1234,11 @@ class _MosqueBannerState extends State<_MosqueBanner>
                     SeasonalDecorations(state: widget.seasonal, size: 44),
                   ],
                 ),
+                if (widget.preferences != null)
+                  TodayDateLine(
+                    preferences: widget.preferences,
+                    color: scheme.onPrimaryContainer,
+                  ),
               ],
             ),
           ),
