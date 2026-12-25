@@ -561,6 +561,13 @@ class _HomeScreenState extends State<HomeScreen> {
   /// dependensi Theme. Dibuang saat penampilan/tema berubah dan
   /// setelah kembali dari reader (bookmark/terakhir dibaca).
   final _tabCache = <int, Widget>{};
+
+  /// Naik tiap bookmark dihapus/diurungkan: key Dismissible ikut
+  /// berubah sehingga item yang kembali dari Urungkan dibuat
+  /// segar, bukan memakai state Dismissible lama yang sudah
+  /// terbuang (state itu tetap menyembunyikan item walau daftar
+  /// dibangun ulang).
+  int _bookmarkEpoch = 0;
   Brightness? _tabCacheBrightness;
   final searchController = TextEditingController();
   List<Map<String, dynamic>> searchResults = [];
@@ -1167,7 +1174,7 @@ class _HomeScreenState extends State<HomeScreen> {
           // merah + ikon hapus dan Urungkan agar tidak hilang
           // tanpa sengaja.
           return Dismissible(
-            key: ValueKey('bookmark-$key'),
+            key: ValueKey('bookmark-$key-$_bookmarkEpoch'),
             direction: DismissDirection.horizontal,
             background: _bookmarkDeleteBackground(
               context,
@@ -1183,7 +1190,7 @@ class _HomeScreenState extends State<HomeScreen> {
               final updated = store.bookmarks()..remove(key);
               await store.setBookmarks(updated);
               if (!mounted) return;
-              setState(() {});
+              setState(() => _bookmarkEpoch++);
               messenger
                 ..hideCurrentSnackBar()
                 ..showSnackBar(
@@ -1196,7 +1203,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       onPressed: () async {
                         final restored = store.bookmarks()..add(key);
                         await store.setBookmarks(restored);
-                        if (mounted) setState(() {});
+                        if (mounted) {
+                          setState(() => _bookmarkEpoch++);
+                        }
                       },
                     ),
                   ),
