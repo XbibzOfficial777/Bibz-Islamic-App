@@ -1819,4 +1819,27 @@ void storageTests() {
     await tester.pumpAndSettle();
     expect(items, contains('10:29'));
   });
+  test('judul notifikasi menunggu memakai nama sholat, bukan jam', () {
+    expect(
+      PrayerReminderService.waitingTitle('isya'),
+      'Sedang Menunggu Sholat Isya',
+    );
+    expect(
+      PrayerReminderService.waitingTitle('maghrib'),
+      'Sedang Menunggu Sholat Maghrib',
+    );
+    expect(PrayerReminderService.waitingTitle('subuh'), isNot(contains(':')));
+  });
+
+  test('alarm adzan dedupe per ID sholat+tanggal', () {
+    final alarms = <Map<String, Object>>[
+      {'id': 5006, 'title': 'Maghrib'},
+      {'id': 5006, 'title': 'Maghrib duplikat'},
+      {'id': 5007, 'title': 'Isya'},
+      {'id': 5016, 'title': 'Maghrib besok'},
+    ];
+    final deduped = PrayerReminderService.dedupeAlarmsById(alarms);
+    expect(deduped.map((a) => a['id']), [5006, 5007, 5016]);
+    expect(deduped.first['title'], 'Maghrib');
+  });
 }

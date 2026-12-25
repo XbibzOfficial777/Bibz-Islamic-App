@@ -44,9 +44,24 @@ class AdhanAudioService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        // Dedupe: alarm ganda untuk sholat yang sama (payload sama
+        // dalam 10 menit) tidak memutar adzan/notifikasi kedua.
+        val payload = intent?.getStringExtra("payload") ?: ""
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (payload.isNotEmpty() &&
+            payload == prefs.getString("last_payload", null) &&
+            now - prefs.getLong("last_payload_at", 0L) < 10 * 60 * 1000L
+        ) {
+            return START_NOT_STICKY
+        }
+        if (payload.isNotEmpty()) {
+            prefs.edit().putString("last_payload", payload)
+                .putLong("last_payload_at", now).apply()
+        }
         startForeground(NOTIFICATION_ID, playbackNotification(intent))
         playAdhan()
-        // Perbarui notifikasi "Sedang Menunggu Adzan ..." ke jadwal
+        // Perbarui notifikasi "Sedang Menunggu Sholat ..." ke jadwal
         // berikutnya dari daftar alarm tersimpan yang sama.
         AdhanAlarmScheduler.refreshWaitingNotification(this)
         return START_NOT_STICKY
