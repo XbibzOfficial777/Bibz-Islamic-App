@@ -1157,6 +1157,39 @@ void storageTests() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('topi Natal disentuh bergerak lalu kembali', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SeasonalDecoration(
+              moment: SeasonalMoment.christmas,
+              size: 80,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    Transform hatTransform() => tester.widget<Transform>(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('santa-hat')),
+            matching: find.byType(Transform),
+          )
+          .first,
+    );
+    expect(hatTransform().transform, Matrix4.identity());
+    await tester.tap(find.byKey(const ValueKey('santa-hat')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    // Di tengah ayunan transform berubah (rotasi/skala spring).
+    expect(hatTransform().transform, isNot(Matrix4.identity()));
+    await tester.pumpAndSettle();
+    expect(hatTransform().transform, Matrix4.identity());
+    expect(tester.takeException(), isNull);
+  });
+
   test('pasaran jawa dari jangkar terverifikasi', () {
     // Jangkar: 17 Agustus 1945 = Jumat Legi (Proklamasi).
     expect(pasaranName(DateTime(1945, 8, 17)), 'Legi');
@@ -1396,6 +1429,82 @@ void storageTests() {
     await tester.tap(find.byTooltip('Mode daftar ayat'));
     await tester.pumpAndSettle();
     expect(find.text('Putar audio'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sheet ayat panjang: tombol aksi terlihat, teks bisa scroll', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final store = LocalStore(preferences);
+    await preferences.setBool('reader_mushaf_mode', true);
+    final longArabic = List.filled(60, 'هُوَ ٱلَّذِى يُصَوِّرُكُمْ').join(' ');
+    final longTranslation = List.filled(
+      40,
+      'Dialah yang membentuk kamu dalam rahim sebagaimana yang Dia kehendaki.',
+    ).join(' ');
+    await store.saveSurah(
+      Surah(
+        number: 1,
+        nameArabic: 'الفاتحة',
+        nameLatin: 'Al-Fatihah',
+        meaning: 'Pembukaan',
+        revelationType: 'Meccan',
+        description: 'Pembukaan',
+        ayahs: [
+          Ayah(
+            number: 1,
+            arabic: longArabic,
+            transliteration: 'Huwa',
+            translation: longTranslation,
+            juz: 1,
+          ),
+        ],
+      ),
+    );
+    final repository = QuranRepository(QuranApiClient(), store);
+    tester.view.physicalSize = const Size(720, 1280);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(brightness: Brightness.dark, useMaterial3: true),
+        home: ReaderScreen(
+          repository: repository,
+          number: 1,
+          initialAyah: 1,
+          appearance: const QuranXAppearance(),
+          audio: AudioController(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // Ketuk ayat di halaman mushaf membuka sheet detail.
+    expect(find.textContaining('Halaman 1/'), findsWidgets);
+    // Ayat panjang: pusat InkWell jauh di bawah layar, ketuk
+    // titik yang terlihat di halaman mushaf.
+    await tester.tapAt(const Offset(180, 320));
+    await tester.pumpAndSettle();
+    expect(find.text('QS. 1:1'), findsOneWidget);
+    // Tombol aksi terlihat tanpa scroll, di dalam layar 360x640.
+    for (final label in ['Putar audio', 'Bookmark', 'Tandai terakhir dibaca']) {
+      final finder = find.text(label);
+      expect(finder, findsOneWidget, reason: label);
+      final rect = tester.getRect(finder);
+      expect(rect.bottom, lessThanOrEqualTo(640), reason: label);
+      expect(rect.top, greaterThanOrEqualTo(0), reason: label);
+    }
+    // Konten teks bisa di-scroll.
+    final scroll = find.byKey(const ValueKey('ayah-sheet-scroll'));
+    expect(scroll, findsOneWidget);
+    final state = tester.state<ScrollableState>(
+      find.descendant(of: scroll, matching: find.byType(Scrollable)),
+    );
+    expect(state.position.maxScrollExtent, greaterThan(0));
+    await tester.drag(scroll, const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(state.position.pixels, greaterThan(0));
     expect(tester.takeException(), isNull);
   });
 

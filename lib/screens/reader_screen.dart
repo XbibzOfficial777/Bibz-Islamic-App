@@ -267,101 +267,118 @@ class _ReaderScreenState extends State<ReaderScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      showDragHandle: true,
       builder: (sheetContext) {
         final key = '${widget.number}:${ayah.number}';
         final marked = widget.repository.store.bookmarks().contains(key);
+        // Ayat panjang: teks Arab + terjemahan scroll di area fleksibel,
+        // tombol aksi sticky di bawah sheet dan selalu terlihat.
+        final maxHeight = MediaQuery.sizeOf(sheetContext).height * 0.85;
         return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'QS. ${widget.number}:${ayah.number}',
-                  style: Theme.of(sheetContext).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  ayah.arabic,
-                  textDirection: TextDirection.rtl,
-                  textAlign: TextAlign.right,
-                  style: const TextStyle(
-                    fontFamily: arabicFontFamily,
-                    fontSize: 26,
-                    height: 1.8,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxHeight),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'QS. ${widget.number}:${ayah.number}',
+                    style: Theme.of(sheetContext).textTheme.titleMedium,
                   ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  ayah.translation,
-                  style: const TextStyle(fontSize: 16, height: 1.5),
-                ),
-                const SizedBox(height: 16),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    ListenableBuilder(
-                      listenable: widget.audio,
-                      builder: (context, _) {
-                        final state = ayahAudioButtonState(
-                          currentId: widget.audio.currentId,
-                          playing: widget.audio.playing,
-                          loading: widget.audio.loading,
-                          ayahKey: key,
-                        );
-                        final (icon, label) = switch (state) {
-                          AyahAudioButtonState.play => (
-                            Icons.play_arrow,
-                            'Putar audio',
+                  const SizedBox(height: 12),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      key: const ValueKey('ayah-sheet-scroll'),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            ayah.arabic,
+                            textDirection: TextDirection.rtl,
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(
+                              fontFamily: arabicFontFamily,
+                              fontSize: 26,
+                              height: 1.8,
+                            ),
                           ),
-                          AyahAudioButtonState.loading => (
-                            Icons.hourglass_top,
-                            'Memuat',
+                          const SizedBox(height: 12),
+                          Text(
+                            ayah.translation,
+                            style: const TextStyle(fontSize: 16, height: 1.5),
                           ),
-                          AyahAudioButtonState.pause => (Icons.pause, 'Jeda'),
-                          AyahAudioButtonState.resume => (
-                            Icons.play_arrow,
-                            'Lanjutkan',
-                          ),
-                        };
-                        return FilledButton.tonalIcon(
-                          onPressed: state == AyahAudioButtonState.loading
-                              ? null
-                              : () => _toggleAyah(ayah),
-                          icon: Icon(icon),
-                          label: Text(label),
-                        );
-                      },
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        await _toggleBookmark(ayah);
-                        if (sheetContext.mounted) {
-                          Navigator.pop(sheetContext);
-                        }
-                      },
-                      icon: Icon(
-                        marked ? Icons.bookmark : Icons.bookmark_border,
+                        ],
                       ),
-                      label: Text(marked ? 'Hapus bookmark' : 'Bookmark'),
                     ),
-                    TextButton(
-                      onPressed: () async {
-                        await widget.repository.store.saveLastRead(
-                          widget.number,
-                          ayah.number,
-                        );
-                        if (sheetContext.mounted) {
-                          Navigator.pop(sheetContext);
-                        }
-                      },
-                      child: const Text('Tandai terakhir dibaca'),
-                    ),
-                  ],
-                ),
-              ],
+                  ),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ListenableBuilder(
+                        listenable: widget.audio,
+                        builder: (context, _) {
+                          final state = ayahAudioButtonState(
+                            currentId: widget.audio.currentId,
+                            playing: widget.audio.playing,
+                            loading: widget.audio.loading,
+                            ayahKey: key,
+                          );
+                          final (icon, label) = switch (state) {
+                            AyahAudioButtonState.play => (
+                              Icons.play_arrow,
+                              'Putar audio',
+                            ),
+                            AyahAudioButtonState.loading => (
+                              Icons.hourglass_top,
+                              'Memuat',
+                            ),
+                            AyahAudioButtonState.pause => (Icons.pause, 'Jeda'),
+                            AyahAudioButtonState.resume => (
+                              Icons.play_arrow,
+                              'Lanjutkan',
+                            ),
+                          };
+                          return FilledButton.tonalIcon(
+                            onPressed: state == AyahAudioButtonState.loading
+                                ? null
+                                : () => _toggleAyah(ayah),
+                            icon: Icon(icon),
+                            label: Text(label),
+                          );
+                        },
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          await _toggleBookmark(ayah);
+                          if (sheetContext.mounted) {
+                            Navigator.pop(sheetContext);
+                          }
+                        },
+                        icon: Icon(
+                          marked ? Icons.bookmark : Icons.bookmark_border,
+                        ),
+                        label: Text(marked ? 'Hapus bookmark' : 'Bookmark'),
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          await widget.repository.store.saveLastRead(
+                            widget.number,
+                            ayah.number,
+                          );
+                          if (sheetContext.mounted) {
+                            Navigator.pop(sheetContext);
+                          }
+                        },
+                        child: const Text('Tandai terakhir dibaca'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -796,22 +813,28 @@ class _MushafViewState extends State<_MushafView> {
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
               child: Row(
                 children: [
-                  Text(
-                    '${juz == null ? '' : 'Juz $juz • '}'
-                    'Halaman ${index + 1}/${_pages.length}',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
+                  Expanded(
+                    child: Text(
+                      '${juz == null ? '' : 'Juz $juz • '}'
+                      'Halaman ${index + 1}/${_pages.length}',
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
-                  const Spacer(),
-                  Text(
-                    widget.surah.nameArabic,
-                    textDirection: TextDirection.rtl,
-                    style: TextStyle(
-                      fontFamily: arabicFontFamily,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: scheme.onSurface,
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: Text(
+                      widget.surah.nameArabic,
+                      textDirection: TextDirection.rtl,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: arabicFontFamily,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: scheme.onSurface,
+                      ),
                     ),
                   ),
                 ],
