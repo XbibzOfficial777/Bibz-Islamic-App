@@ -11,9 +11,6 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import androidx.core.app.NotificationCompat
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 object AdhanAlarmScheduler {
     private const val PREFS = "quranx_adhan_audio"
@@ -23,18 +20,21 @@ object AdhanAlarmScheduler {
         cancel(context)
         val alarmManager = context.getSystemService(AlarmManager::class.java)
         val json = JSONArray()
-        alarms.forEach { alarm ->
+        // Satu alarm per ID (sholat+tanggal), dari jalur mana pun.
+        alarms.distinctBy { (it["id"] as Number).toInt() }.forEach { alarm ->
             val id = (alarm["id"] as Number).toInt()
             val triggerAtMillis = (alarm["triggerAtMillis"] as Number).toLong()
             val title = alarm["title"] as String
             val body = alarm["body"] as String
             val payload = alarm["payload"] as String
+            val name = alarm["name"] as? String ?: body.substringBefore(' ')
             val item = JSONObject()
                 .put("id", id)
                 .put("triggerAtMillis", triggerAtMillis)
                 .put("title", title)
                 .put("body", body)
                 .put("payload", payload)
+                .put("name", name)
             json.put(item)
             scheduleOne(context, alarmManager, id, triggerAtMillis, title, body, payload)
         }
@@ -60,6 +60,7 @@ object AdhanAlarmScheduler {
                     "title" to item.getString("title"),
                     "body" to item.getString("body"),
                     "payload" to item.getString("payload"),
+                    "name" to item.optString("name"),
                 )
             }
         }
@@ -67,17 +68,21 @@ object AdhanAlarmScheduler {
     }
 
     /**
-     * Notifikasi persisten "Sedang Menunggu Adzan {HH:mm}" untuk alarm
+     * Notifikasi persisten "Sedang Menunggu Sholat {nama}" untuk alarm
      * berikutnya dari daftar tersimpan yang sama dengan trigger bunyi.
      * Visibility public agar tampil di lock screen.
      */
     fun refreshWaitingNotification(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
+        // Bersihkan notifikasi duplikat jalur lama (ID terjadwal
+        // Flutter 5000-5079) agar tidak menumpuk di lock screen.
+        for (legacyId in 5000 until 5080) manager.cancel(legacyId)
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(SAVED_ALARMS, null)
         val now = System.currentTimeMillis()
         var nextTrigger = Long.MAX_VALUE
         var nextBody = ""
+        var nextName = ""
         if (raw != null) {
             val saved = JSONArray(raw)
             for (index in 0 until saved.length()) {
@@ -86,6 +91,8 @@ object AdhanAlarmScheduler {
                 if (trigger > now && trigger < nextTrigger) {
                     nextTrigger = trigger
                     nextBody = item.optString("body")
+                    nextName = item.optString("name")
+                        .ifBlank { nextBody.substringBefore(' ') }
                 }
             }
         }
@@ -97,18 +104,16 @@ object AdhanAlarmScheduler {
             manager.createNotificationChannel(
                 NotificationChannel(
                     "quranx_adhan_waiting_v1",
-                    "Menunggu Adzan QuranX",
+                    "Menunggu Sholat QuranX",
                     NotificationManager.IMPORTANCE_LOW,
                 ).apply {
-                    description = "Status adzan berikutnya QuranX"
+                    description = "Status sholat berikutnya QuranX"
                     setSound(null, null)
                     enableVibration(false)
                     lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 },
             )
         }
-        val timeText = SimpleDateFormat("HH:mm", Locale.getDefault())
-            .format(Date(nextTrigger))
         val launchIntent = context.packageManager
             .getLaunchIntentForPackage(context.packageName)
         val pendingIntent = launchIntent?.let {
@@ -124,7 +129,7 @@ object AdhanAlarmScheduler {
             "quranx_adhan_waiting_v1",
         )
             .setSmallIcon(R.drawable.ic_stat_adhan)
-            .setContentTitle("Sedang Menunggu Adzan $timeText")
+            .setContentTitle("Sedang Menunggu Sholat $nextName")
             .setContentText(nextBody)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

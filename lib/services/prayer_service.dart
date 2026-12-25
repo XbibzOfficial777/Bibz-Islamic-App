@@ -176,7 +176,21 @@ class PrayerReminderService {
       android: AndroidInitializationSettings('@drawable/ic_stat_adhan'),
     );
     await plugin.initialize(settings: settings);
+    await _cancelLegacyDuplicateNotifications();
     await _recordPendingNativeAudioError();
+  }
+
+  /// Versi lama memasang notifikasi terjadwal Flutter DAN alarm native
+  /// untuk sholat yang sama, jadi notifikasi menumpuk duplikat.
+  /// Sekali saja: batalkan jalur Flutter lama (ID 5000-5079); alarm
+  /// native tetap jalan. Jalur Flutter sekarang hanya fallback bila
+  /// penjadwalan native gagal.
+  Future<void> _cancelLegacyDuplicateNotifications() async {
+    if (preferences.getBool('prayer_notif_dedupe_v1') ?? false) return;
+    for (var id = 5000; id < 5080; id++) {
+      await plugin.cancel(id: id);
+    }
+    await preferences.setBool('prayer_notif_dedupe_v1', true);
   }
 
   Future<void> _recordPendingNativeAudioError() async {
@@ -396,6 +410,7 @@ class PrayerReminderService {
             '${_displayName(name)} ${schedule.times[name]} • ${schedule.cityName}',
         'payload':
             '${schedule.cityId}|${schedule.date.toIso8601String()}|$name',
+        'name': _displayName(name),
       });
     }
     return alarms;
@@ -467,12 +482,9 @@ class PrayerReminderService {
       final value = await api.fetchSchedule(cityId, date);
       first ??= value;
       schedules.add(value);
-      await schedule(
-        value,
-        leadMinutes: leadMinutes,
-        dayOffset: offset,
-        clearExisting: false,
-      );
+      // Satu jalur saja: alarm native. Notifikasi terjadwal Flutter
+      // untuk sholat yang sama membuat notifikasi duplikat menumpuk;
+      // jalur Flutter hanya dipakai bila native gagal (di bawah).
       nativeAlarms.addAll(
         _nativeAlarmsForSchedule(
           value,
@@ -481,10 +493,11 @@ class PrayerReminderService {
         ),
       );
     }
+    final dedupedAlarms = dedupeAlarmsById(nativeAlarms);
     try {
       await _adhanAudioChannel.invokeMethod<void>(
         'scheduleAdhanAlarms',
-        <String, Object>{'alarms': nativeAlarms},
+        <String, Object>{'alarms': dedupedAlarms},
       );
     } catch (value, stack) {
       DiagnosticLog.recordWarning(
@@ -492,7 +505,7 @@ class PrayerReminderService {
         context: 'prayer.notification_sound.schedule',
         stack: stack,
       );
-      for (final alarm in nativeAlarms) {
+      for (final alarm in dedupedAlarms) {
         await _scheduleNotification(
           id: alarm['id']! as int,
           title: alarm['title']! as String,
@@ -516,7 +529,24 @@ class PrayerReminderService {
 
   static const _waitingNotificationId = 6900;
 
-  /// Notifikasi persisten "Sedang Menunggu Adzan {waktu}" untuk adzan
+  /// Judul notifikasi persisten memakai nama sholat, bukan jam:
+  /// "Sedang Menunggu Sholat Isya". Jam ada di baris isi.
+  static String waitingTitle(String prayerName) =>
+      'Sedang Menunggu Sholat ${_displayName(prayerName)}';
+
+  /// Satu alarm per ID (sholat+tanggal): buang duplikat dari jalur
+  /// penjadwalan mana pun, yang pertama menang.
+  static List<Map<String, Object>> dedupeAlarmsById(
+    List<Map<String, Object>> alarms,
+  ) {
+    final seen = <Object>{};
+    return [
+      for (final alarm in alarms)
+        if (seen.add(alarm['id']!)) alarm,
+    ];
+  }
+
+  /// Notifikasi persisten "Sedang Menunggu Sholat {nama}" untuk adzan
   /// berikutnya dari jadwal yang sama dengan trigger bunyi. Tampil di
   /// lock screen (visibility public, tanpa data sensitif).
   Future<void> showWaitingNotification({
@@ -528,8 +558,8 @@ class PrayerReminderService {
     await initialize();
     final details = AndroidNotificationDetails(
       'quranx_adhan_waiting_v1',
-      'Menunggu Adzan QuranX',
-      channelDescription: 'Status adzan berikutnya QuranX',
+      'Menunggu Sholat QuranX',
+      channelDescription: 'Status sholat berikutnya QuranX',
       importance: Importance.low,
       priority: Priority.low,
       category: AndroidNotificationCategory.alarm,
@@ -547,8 +577,8 @@ class PrayerReminderService {
     );
     await plugin.show(
       id: _waitingNotificationId,
-      title: 'Sedang Menunggu Adzan $timeText',
-      body: '${_displayName(prayerName)} • $cityName',
+      title: waitingTitle(prayerName),
+      body: '${_displayName(prayerName)} $timeText • $cityName',
       notificationDetails: NotificationDetails(android: details),
       payload: 'waiting|$prayerName',
     );

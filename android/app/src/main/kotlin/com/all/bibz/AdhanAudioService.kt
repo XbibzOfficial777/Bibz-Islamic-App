@@ -19,6 +19,7 @@ class AdhanAudioService : Service() {
         private const val PREFS = "quranx_adhan_audio"
         private const val LAST_ERROR = "last_error"
         const val ACTION_STOP = "com.all.bibz.STOP_ADHAN"
+        const val ACTION_REPOST = "com.all.bibz.REPOST_ADHAN_NOTIFICATION"
 
         fun start(context: android.content.Context, title: String? = null, body: String? = null) {
             val intent = Intent(context, AdhanAudioService::class.java).apply {
@@ -30,6 +31,7 @@ class AdhanAudioService : Service() {
     }
 
     private var player: MediaPlayer? = null
+    private var lastIntent: Intent? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -38,15 +40,43 @@ class AdhanAudioService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            // Tombol "Hentikan" di notifikasi adzan.
+            // Tombol "Hentikan" di notifikasi adzan: adzan berhenti,
+            // notifikasi baru hilang, lanjut menunggu sholat berikutnya.
             stopPlayer()
             stopForeground(STOP_FOREGROUND_REMOVE)
+            AdhanAlarmScheduler.refreshWaitingNotification(this)
             stopSelf()
             return START_NOT_STICKY
         }
+        if (intent?.action == ACTION_REPOST) {
+            // Android 14+ mengizinkan swipe notifikasi foreground
+            // service; selama adzan masih bunyi, tampilkan lagi.
+            // Satu-satunya jalan menghilangkan: tombol Hentikan.
+            if (player != null) {
+                val manager = getSystemService(NotificationManager::class.java)
+                manager.notify(NOTIFICATION_ID, playbackNotification(lastIntent))
+            }
+            return START_NOT_STICKY
+        }
+        // Dedupe: alarm ganda untuk sholat yang sama (payload sama
+        // dalam 10 menit) tidak memutar adzan/notifikasi kedua.
+        val payload = intent?.getStringExtra("payload") ?: ""
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (payload.isNotEmpty() &&
+            payload == prefs.getString("last_payload", null) &&
+            now - prefs.getLong("last_payload_at", 0L) < 10 * 60 * 1000L
+        ) {
+            return START_NOT_STICKY
+        }
+        if (payload.isNotEmpty()) {
+            prefs.edit().putString("last_payload", payload)
+                .putLong("last_payload_at", now).apply()
+        }
+        lastIntent = intent
         startForeground(NOTIFICATION_ID, playbackNotification(intent))
         playAdhan()
-        // Perbarui notifikasi "Sedang Menunggu Adzan ..." ke jadwal
+        // Perbarui notifikasi "Sedang Menunggu Sholat ..." ke jadwal
         // berikutnya dari daftar alarm tersimpan yang sama.
         AdhanAlarmScheduler.refreshWaitingNotification(this)
         return START_NOT_STICKY
@@ -89,6 +119,8 @@ class AdhanAudioService : Service() {
             mediaPlayer.setOnCompletionListener {
                 it.release()
                 player = null
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                AdhanAlarmScheduler.refreshWaitingNotification(this)
                 stopSelf()
             }
             mediaPlayer.setOnErrorListener { _, what, extra ->
@@ -143,6 +175,15 @@ class AdhanAudioService : Service() {
             stopIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val repostIntent = Intent(this, AdhanAudioService::class.java).apply {
+            action = ACTION_REPOST
+        }
+        val repostPendingIntent = PendingIntent.getService(
+            this,
+            6905,
+            repostIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_adhan)
             .setContentTitle(intent?.getStringExtra("title") ?: "Waktu sholat")
@@ -152,7 +193,12 @@ class AdhanAudioService : Service() {
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            // Tidak bisa di-hide/dihapus selama adzan berkumandang:
+            // ongoing + tidak auto-cancel; bila OS tetap mengizinkan
+            // swipe, deleteIntent menampilkan lagi selama masih bunyi.
             .setOngoing(true)
+            .setAutoCancel(false)
+            .setDeleteIntent(repostPendingIntent)
             .setSilent(true)
             .setContentIntent(pendingIntent)
             .setFullScreenIntent(pendingIntent, true)
