@@ -369,9 +369,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen>
       await reminders.scheduleSevenDays(api, cityId);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Pengingat adzan diperbarui.'),
-          ),
+          const SnackBar(content: Text('Pengingat adzan diperbarui.')),
         );
       }
     } catch (value, stack) {

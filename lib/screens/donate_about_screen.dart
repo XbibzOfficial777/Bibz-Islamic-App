@@ -273,9 +273,7 @@ class _AboutScreenState extends State<AboutScreen> {
                           else if (loading)
                             const WavyLinearProgress()
                           else
-                            const Text(
-                              'Profil GitHub belum dapat dimuat.',
-                            ),
+                            const Text('Profil GitHub belum dapat dimuat.'),
                         ],
                       );
                       if (narrow) {

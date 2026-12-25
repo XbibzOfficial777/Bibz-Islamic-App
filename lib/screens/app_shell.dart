@@ -612,9 +612,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text(
-              'Pencarian tidak tersedia.',
-            ),
+            content: const Text('Pencarian tidak tersedia.'),
             action: SnackBarAction(
               label: 'Lihat',
               onPressed: () => Navigator.push(
@@ -806,9 +804,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       horizontal: 16,
                       vertical: 8,
                     ),
-                    child: const Text(
-                      'Offline. Data terunduh saja.',
-                    ),
+                    child: const Text('Offline. Data terunduh saja.'),
                   ),
           ),
         ),
