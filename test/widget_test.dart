@@ -1405,6 +1405,7 @@ void storageTests() {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
     final store = LocalStore(preferences);
+    await preferences.setBool('reader_mushaf_mode', true);
     final longArabic = List.filled(60, 'هُوَ ٱلَّذِى يُصَوِّرُكُمْ').join(' ');
     final longTranslation = List.filled(
       40,
