@@ -1,0 +1,8 @@
+title: "[Pengumuman] "
+body:
+  - type: textarea
+    id: announcement
+    attributes:
+      label: Pengumuman
+    validations:
+      required: true

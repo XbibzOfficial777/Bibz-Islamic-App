@@ -159,41 +159,104 @@ class _SearchScreenState extends State<SearchScreen> {
               padding: EdgeInsets.all(16),
               child: WavyCircularProgress(size: 28),
             ),
-          if (error != null)
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(error!, textAlign: TextAlign.center),
-            ),
           Expanded(
-            child: ListView(
-              children: results
-                  .map(
-                    (item) => ListTile(
-                      title: Text(item['title'] as String? ?? 'Hasil'),
-                      subtitle: Text(item['subtitle'] as String? ?? ''),
-                      onTap: () {
-                        final number = item['surahNumber'] as int;
-                        final ayah = item['ayahNumber'] as int? ?? 1;
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => ReaderScreen(
-                              repository: widget.repository,
-                              number: number,
-                              initialAyah: ayah,
-                              appearance: widget.repository.store.appearance(),
-                              audio: audio,
+            child: results.isEmpty
+                ? _emptyState(context)
+                : ListView.builder(
+                    itemCount: results.length,
+                    itemBuilder: (context, index) {
+                      final item = results[index];
+                      final number = item['surahNumber'] as int? ?? 1;
+                      final ayah = item['ayahNumber'] as int? ?? 1;
+                      // Judul selalu nyata: dari normalisasi API,
+                      // atau dibangun dari nomor surah:ayat. Tidak
+                      // pernah label generik berulang.
+                      final title =
+                          item['title'] as String? ?? 'QS. $number:$ayah';
+                      final subtitle =
+                          item['subtitle'] as String? ??
+                          item['translationId'] as String? ??
+                          '';
+                      return _Entrance(
+                        index: index,
+                        enabled: index < 8,
+                        child: Card(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          child: ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .secondaryContainer,
+                              child: Text('$number'),
+                            ),
+                            title: Text(
+                              title,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            subtitle: subtitle.isEmpty
+                                ? null
+                                : Text(
+                                    subtitle,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => ReaderScreen(
+                                  repository: widget.repository,
+                                  number: number,
+                                  initialAyah: ayah,
+                                  appearance: widget.repository.store
+                                      .appearance(),
+                                  audio: audio,
+                                ),
+                              ),
                             ),
                           ),
-                        );
-                      },
-                    ),
-                  )
-                  .toList(),
-            ),
+                        ),
+                      );
+                    },
+                  ),
           ),
         ],
       ),
     ),
   );
+  Widget _emptyState(BuildContext context) {
+    final query = controller.text.trim();
+    final message =
+        error ??
+        (query.isEmpty
+            ? (mode == 'juz'
+                  ? 'Ketik nomor Juz 1 sampai 30.'
+                  : 'Ketik nama atau nomor surah, atau kata kunci ayat.')
+            : 'Tidak ditemukan untuk "$query".');
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.search_off_outlined,
+              size: 40,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

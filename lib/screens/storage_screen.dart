@@ -271,13 +271,19 @@ class _StorageScreenState extends State<StorageScreen> {
                     PopupMenuButton<bool>(
                       tooltip: 'Urutkan',
                       initialValue: sortBySize,
+                      offset: const Offset(0, 8),
                       onSelected: (value) => setState(() => sortBySize = value),
-                      itemBuilder: (context) => const [
-                        PopupMenuItem(
+                      itemBuilder: (context) => [
+                        CheckedPopupMenuItem(
                           value: true,
-                          child: Text('Terbesar dulu'),
+                          checked: sortBySize,
+                          child: const Text('Terbesar dulu'),
                         ),
-                        PopupMenuItem(value: false, child: Text('Nama')),
+                        CheckedPopupMenuItem(
+                          value: false,
+                          checked: !sortBySize,
+                          child: const Text('Nama'),
+                        ),
                       ],
                       child: const Padding(
                         padding: EdgeInsets.all(8),

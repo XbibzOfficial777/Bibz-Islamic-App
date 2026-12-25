@@ -404,13 +404,14 @@ class SnowfallOverlay extends StatefulWidget {
 
 class _SnowfallOverlayState extends State<SnowfallOverlay>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  /// ~30 fps cukup untuk salju; separuh/ seperempat beban repaint
-  /// dibanding mengikuti vsync 60/120 Hz.
-  static const _frameInterval = Duration(milliseconds: 33);
+  /// ~24 fps cukup untuk salju yang jatuh lambat; beban repaint
+  /// layar penuh jauh di bawah mengikuti vsync 60/120 Hz, penting
+  /// di Beranda yang juga menggambar banner Lottie.
+  static const _frameInterval = Duration(milliseconds: 42);
 
   late final Ticker _ticker;
   final _repaint = ValueNotifier<double>(0);
-  final _flakes = _Snowflake.generate(28);
+  final _flakes = _Snowflake.generate(22);
   Duration _lastPaint = Duration.zero;
   bool _resumed = true;
 

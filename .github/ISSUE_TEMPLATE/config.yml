@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Discussions
+    url: https://github.com/XbibzOfficial777/QuranX/discussions
+    about: Tanya jawab dan diskusi umum tentang QuranX
+  - name: Laporkan kerentanan keamanan
+    url: https://github.com/XbibzOfficial777/QuranX/security/advisories/new
+    about: Laporan keamanan dikirim privat, bukan issue publik

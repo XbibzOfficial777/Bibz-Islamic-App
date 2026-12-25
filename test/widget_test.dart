@@ -232,9 +232,7 @@ void main() {
     expect(tester.takeException(), isNull);
     // Label berada di atas field-nya, bukan bertumpuk di dalam field.
     final labelY = tester.getTopLeft(find.text('Tema')).dy;
-    final fieldY = tester
-        .getTopLeft(find.byType(DropdownButtonFormField<AppThemePreference>))
-        .dy;
+    final fieldY = tester.getTopLeft(find.text('Sistem')).dy;
     expect(labelY, lessThan(fieldY));
   });
 
@@ -1222,6 +1220,208 @@ void storageTests() {
     await tester.fling(find.byType(CalendarSheet), const Offset(300, 0), 1000);
     await tester.pumpAndSettle();
     expect(find.text('Desember 2026'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('tombol audio ayat berubah mengikuti state pemutar', () {
+    // Belum ada yang diputar: semua tombol Putar audio.
+    expect(
+      ayahAudioButtonState(
+        currentId: null,
+        playing: false,
+        loading: false,
+        ayahKey: '3:1',
+      ),
+      AyahAudioButtonState.play,
+    );
+    // Ayat 3:1 diputar: tombolnya jadi Jeda, ayat lain tetap Putar.
+    expect(
+      ayahAudioButtonState(
+        currentId: '3:1',
+        playing: true,
+        loading: false,
+        ayahKey: '3:1',
+      ),
+      AyahAudioButtonState.pause,
+    );
+    expect(
+      ayahAudioButtonState(
+        currentId: '3:1',
+        playing: true,
+        loading: false,
+        ayahKey: '3:2',
+      ),
+      AyahAudioButtonState.play,
+    );
+    // Dimuat: tombol ayat itu Memuat, bukan Lanjutkan.
+    expect(
+      ayahAudioButtonState(
+        currentId: '3:1',
+        playing: false,
+        loading: true,
+        ayahKey: '3:1',
+      ),
+      AyahAudioButtonState.loading,
+    );
+    // Dijeda: tombol ayat yang sama jadi Lanjutkan.
+    expect(
+      ayahAudioButtonState(
+        currentId: '3:1',
+        playing: false,
+        loading: false,
+        ayahKey: '3:1',
+      ),
+      AyahAudioButtonState.resume,
+    );
+    // Selesai/ganti ayat: currentId bersih, kembali Putar audio.
+    expect(
+      ayahAudioButtonState(
+        currentId: null,
+        playing: false,
+        loading: false,
+        ayahKey: '3:1',
+      ),
+      AyahAudioButtonState.play,
+    );
+  });
+
+  test('pencarian surah cocok nama, potongan nama, dan nomor', () async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final repository = QuranRepository(
+      QuranApiClient(),
+      LocalStore(preferences),
+    );
+    expect(repository.searchSurah('yasin').single['surahNumber'], 36);
+    expect(repository.searchSurah('ali imran').single['surahNumber'], 3);
+    expect(repository.searchSurah('imran').single['surahNumber'], 3);
+    expect(repository.searchSurah('36').single['title'], '36. Yasin');
+    expect(repository.searchSurah('tidakada'), isEmpty);
+  });
+
+  test('hasil pencarian online dinormalisasi judul dan cuplikan', () async {
+    final client = http_testing.MockClient((request) async {
+      return http.Response(
+        '{"success":true,"data":{"results":['
+        '{"surahNumber":1,"ayahNumber":1,'
+        '"translationId":"Dengan nama Allah Yang Maha Pengasih."}]}}',
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    final results = await QuranApiClient(client: client).search('P');
+    expect(results.single['title'], 'QS. 1:1 \u2022 Al-Fatihah');
+    expect(results.single['subtitle'], contains('Maha Pengasih'));
+  });
+
+  test('halaman mushaf mengelompokkan ayat tanpa menghilangkan', () {
+    final ayahs = List.generate(
+      25,
+      (i) => Ayah(
+        number: i + 1,
+        arabic: 'نص ' * 40,
+        transliteration: '',
+        translation: '',
+      ),
+    );
+    final pages = mushafPages(ayahs);
+    expect(pages.expand((page) => page).length, 25);
+    expect(pages.length, greaterThan(1));
+    for (final page in pages) {
+      expect(page.length, lessThanOrEqualTo(10));
+    }
+    // Katalog nama Arab + Makkiyah/Madaniyah lengkap 114.
+    expect(surahArabicNames.length, 114);
+    expect(surahRevelationTypes.length, 114);
+    expect(surahRevelationTypes[0], 'Makkiyah');
+    expect(surahRevelationTypes[1], 'Madaniyah');
+  });
+
+  testWidgets('mode mushaf tampil terang dan gelap, bisa ganti mode', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final store = LocalStore(preferences);
+    await store.saveSurah(
+      const Surah(
+        number: 1,
+        nameArabic: 'الفاتحة',
+        nameLatin: 'Al-Fatihah',
+        meaning: 'Pembukaan',
+        revelationType: 'Meccan',
+        description: 'Pembukaan',
+        ayahs: [
+          Ayah(
+            number: 1,
+            arabic: 'بِسْمِ ٱللَّهِ',
+            transliteration: 'Bismillah',
+            translation: 'Dengan nama Allah',
+            juz: 1,
+          ),
+          Ayah(
+            number: 2,
+            arabic: 'ٱلْحَمْدُ لِلَّهِ',
+            transliteration: 'Alhamdulillah',
+            translation: 'Segala puji bagi Allah',
+            juz: 1,
+          ),
+        ],
+      ),
+    );
+    final repository = QuranRepository(QuranApiClient(), store);
+    for (final brightness in [Brightness.light, Brightness.dark]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(brightness: brightness, useMaterial3: true),
+          home: ReaderScreen(
+            repository: repository,
+            number: 1,
+            initialAyah: 1,
+            appearance: const QuranXAppearance(),
+            audio: AudioController(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Halaman 1/'), findsWidgets);
+      expect(find.text('Putar surah'), findsOneWidget);
+      expect(find.textContaining('Makkiyah'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+    // Ganti ke mode daftar ayat.
+    await tester.tap(find.byTooltip('Mode daftar ayat'));
+    await tester.pumpAndSettle();
+    expect(find.text('Putar audio'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('picker opsi membuka menu dan mengganti nilai', (tester) async {
+    QuranXAppearance? changed;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: AppearanceSettingsCard(
+              appearance: const QuranXAppearance(),
+              onChanged: (value) async => changed = value,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // Field Font antarmuka menampilkan nilai terpilih.
+    expect(find.text('System Sans'), findsOneWidget);
+    await tester.ensureVisible(find.text('System Sans'));
+    await tester.tap(find.text('System Sans'));
+    await tester.pumpAndSettle();
+    // Menu terbuka dengan semua pilihan.
+    expect(find.text('Serif'), findsOneWidget);
+    expect(find.text('Monospace'), findsOneWidget);
+    await tester.tap(find.text('Serif'));
+    await tester.pumpAndSettle();
+    expect(changed?.fontFamily, 'serif');
     expect(tester.takeException(), isNull);
   });
 }

@@ -1,0 +1,9 @@
+title: "[Tanya] "
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Pertanyaan
+      description: Sebutkan versi QuranX dan HP yang dipakai bila relevan.
+    validations:
+      required: true
