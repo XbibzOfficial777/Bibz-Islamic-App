@@ -1783,7 +1783,7 @@ void storageTests() {
     expect(apiCalls, 1);
   });
 
-  test('updater: changelog sheet hanya Fixed/fitur, ekor body dipotong', () {
+  test('updater: changelog sheet tanpa ekor body Release', () {
     // Fixture body Release v1.8.20 asli, termasuk ekor Unduhan +
     // What's Changed otomatis GitHub seperti screenshot user:
     // sheet dulu menampilkan ekor itu, bukan daftar Fixed.
