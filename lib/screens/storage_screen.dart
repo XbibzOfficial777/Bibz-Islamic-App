@@ -272,6 +272,12 @@ class _StorageScreenState extends State<StorageScreen> {
                       tooltip: 'Urutkan',
                       initialValue: sortBySize,
                       offset: const Offset(0, 8),
+                      popUpAnimationStyle: const AnimationStyle(
+                        duration: Duration(milliseconds: 280),
+                        curve: Curves.easeOutCubic,
+                        reverseDuration: Duration(milliseconds: 200),
+                        reverseCurve: Curves.easeInCubic,
+                      ),
                       onSelected: (value) => setState(() => sortBySize = value),
                       itemBuilder: (context) => [
                         CheckedPopupMenuItem(

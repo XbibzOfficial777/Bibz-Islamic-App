@@ -230,13 +230,15 @@ class _TextScaleSliderState extends State<_TextScaleSlider> {
   }
 }
 
-/// Pemilih opsi gaya Material 3: field pill membulat dan menu
-/// terbukanya satu gaya (membulat, warna permukaan selaras),
-/// membuka dengan animasi bawaan MenuAnchor, chevron berputar
-/// halus, pilihan terpilih ter-highlight + centang. Mengganti
-/// DropdownButtonFormField yang menunya kotak lebar penuh dengan
-/// gaya berbeda dari field-nya dan muncul kaku.
-class _OptionPicker<T> extends StatelessWidget {
+/// Pemilih opsi gaya Material 3 dengan animasi buka/tutup yang
+/// terasa nyata: menu memudar + membesar + bergeser dari field,
+/// item masuk bertingkat ringan, chevron berputar. MenuAnchor
+/// bawaan animasinya nyaris tidak terasa, jadi transisinya
+/// custom lewat OverlayEntry + AnimationController, tetap
+/// ringan (opacity/transform saja) dan hormati reduce-motion.
+/// Mengganti DropdownButtonFormField yang menunya kotak lebar
+/// penuh dengan gaya berbeda dari field-nya dan muncul kaku.
+class _OptionPicker<T> extends StatefulWidget {
   const _OptionPicker({
     required this.value,
     required this.items,
@@ -248,98 +250,220 @@ class _OptionPicker<T> extends StatelessWidget {
   final ValueChanged<T?> onChanged;
 
   @override
+  State<_OptionPicker<T>> createState() => _OptionPickerState<T>();
+}
+
+class _OptionPickerState<T> extends State<_OptionPicker<T>>
+    with SingleTickerProviderStateMixin {
+  final _fieldKey = GlobalKey();
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 280),
+    reverseDuration: const Duration(milliseconds: 200),
+  );
+  OverlayEntry? _entry;
+  bool _open = false;
+
+  @override
+  void dispose() {
+    _entry?.remove();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggle() => _open ? _close() : _show();
+
+  Future<void> _close() async {
+    if (!_open) return;
+    setState(() => _open = false);
+    await _controller.reverse();
+    _entry?.remove();
+    _entry = null;
+  }
+
+  void _show() {
+    final box = _fieldKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final overlay = Overlay.of(context);
+    final fieldTopLeft = box.localToGlobal(Offset.zero);
+    final fieldSize = box.size;
+    final screen = MediaQuery.sizeOf(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    _controller.duration = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 280);
+    _controller.reverseDuration = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
+    // Menu di bawah field; bila ruang bawah sempit, membuka ke atas.
+    final menuHeight = widget.items.length * 52.0 + 16;
+    final below = fieldTopLeft.dy + fieldSize.height + 6;
+    final opensUp = below + menuHeight > screen.height - 16;
+    final top = opensUp ? fieldTopLeft.dy - menuHeight - 6 : below;
+    setState(() => _open = true);
+    _entry = OverlayEntry(
+      builder: (context) {
+        final theme = Theme.of(context);
+        final scheme = theme.colorScheme;
+        final curved = CurvedAnimation(
+          parent: _controller,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _close,
+                child: const ColoredBox(color: Colors.transparent),
+              ),
+            ),
+            Positioned(
+              left: fieldTopLeft.dx,
+              top: top,
+              width: fieldSize.width,
+              child: AnimatedBuilder(
+                animation: curved,
+                builder: (context, child) {
+                  final t = curved.value;
+                  return Opacity(
+                    opacity: t,
+                    child: Transform.translate(
+                      offset: Offset(0, (opensUp ? 10 : -10) * (1 - t)),
+                      child: Transform.scale(
+                        scale: 0.92 + 0.08 * t,
+                        alignment: opensUp
+                            ? Alignment.bottomCenter
+                            : Alignment.topCenter,
+                        child: child,
+                      ),
+                    ),
+                  );
+                },
+                child: Material(
+                  color: scheme.surfaceContainer,
+                  elevation: 3,
+                  borderRadius: BorderRadius.circular(24),
+                  clipBehavior: Clip.antiAlias,
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < widget.items.length; i++)
+                          _menuItem(context, widget.items[i], i),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+    overlay.insert(_entry!);
+    _controller.forward(from: 0);
+  }
+
+  Widget _menuItem(
+    BuildContext context,
+    DropdownMenuItem<T> item,
+    int index,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    final selected = item.value == widget.value;
+    // Item masuk bertingkat: jeda kecil per item, tetap ringan.
+    final start = (index * 0.07).clamp(0.0, 0.5);
+    final animation = CurvedAnimation(
+      parent: _controller,
+      curve: Interval(start, 1, curve: Curves.easeOutCubic),
+    );
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (context, child) => Opacity(
+        opacity: animation.value,
+        child: Transform.translate(
+          offset: Offset(0, 8 * (1 - animation.value)),
+          child: child,
+        ),
+      ),
+      child: ListTile(
+        dense: true,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        tileColor: selected ? scheme.secondaryContainer : null,
+        leading: selected
+            ? Icon(Icons.check, color: scheme.primary)
+            : const SizedBox(width: 24),
+        title: DefaultTextStyle(
+          style: Theme.of(context).textTheme.bodyLarge!.copyWith(
+            color: selected
+                ? scheme.onSecondaryContainer
+                : scheme.onSurface,
+          ),
+          child: item.child,
+        ),
+        onTap: () async {
+          await _close();
+          widget.onChanged(item.value);
+        },
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final selected = items.firstWhere(
-      (item) => item.value == value,
-      orElse: () => items.first,
+    final selected = widget.items.firstWhere(
+      (item) => item.value == widget.value,
+      orElse: () => widget.items.first,
     );
-    return LayoutBuilder(
-      builder: (context, constraints) => MenuAnchor(
-        style: MenuStyle(
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return InkWell(
+      key: _fieldKey,
+      borderRadius: BorderRadius.circular(28),
+      onTap: _toggle,
+      child: AnimatedContainer(
+        duration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest.withValues(
+            alpha: _open ? 0.85 : 0.55,
           ),
-          backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainer),
-          elevation: const WidgetStatePropertyAll(3),
-          padding: const WidgetStatePropertyAll(EdgeInsets.all(8)),
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(
+            color: _open ? scheme.primary : Colors.transparent,
+            width: 2,
+          ),
         ),
-        alignmentOffset: const Offset(0, 6),
-        builder: (context, controller, child) {
-          final open = controller.isOpen;
-          return InkWell(
-            borderRadius: BorderRadius.circular(28),
-            onTap: () => open ? controller.close() : controller.open(),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
+        child: Row(
+          children: [
+            Expanded(
+              child: DefaultTextStyle(
+                style: theme.textTheme.bodyLarge!,
+                child: selected.child,
+              ),
+            ),
+            AnimatedRotation(
+              turns: _open ? 0.5 : 0,
+              duration: reduceMotion
+                  ? Duration.zero
+                  : const Duration(milliseconds: 280),
               curve: Curves.easeOutCubic,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest.withValues(
-                  alpha: open ? 0.85 : 0.55,
-                ),
-                borderRadius: BorderRadius.circular(28),
-                border: Border.all(
-                  color: open ? scheme.primary : Colors.transparent,
-                  width: 2,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: DefaultTextStyle(
-                      style: theme.textTheme.bodyLarge!,
-                      child: selected.child,
-                    ),
-                  ),
-                  AnimatedRotation(
-                    turns: open ? 0.5 : 0,
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
-                    child: Icon(
-                      Icons.expand_more,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+              child: Icon(
+                Icons.expand_more,
+                color: scheme.onSurfaceVariant,
               ),
             ),
-          );
-        },
-        menuChildren: [
-          for (final item in items)
-            MenuItemButton(
-              onPressed: () => onChanged(item.value),
-              leadingIcon: item.value == value
-                  ? Icon(Icons.check, color: scheme.primary)
-                  : const SizedBox(width: 24),
-              style: ButtonStyle(
-                shape: WidgetStatePropertyAll(
-                  RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                backgroundColor: item.value == value
-                    ? WidgetStatePropertyAll(scheme.secondaryContainer)
-                    : null,
-                foregroundColor: WidgetStatePropertyAll(
-                  item.value == value
-                      ? scheme.onSecondaryContainer
-                      : scheme.onSurface,
-                ),
-                padding: const WidgetStatePropertyAll(
-                  EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                ),
-              ),
-              child: SizedBox(
-                // Lebar menu mengikuti lebar field, bukan kotak
-                // selebar layar dengan gaya sendiri.
-                width: (constraints.maxWidth - 88).clamp(120, 640),
-                child: item.child,
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
