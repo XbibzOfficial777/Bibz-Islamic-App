@@ -1842,8 +1842,10 @@ void storageTests() {
     expect(find.text('QS. 10:29'), findsNothing);
     expect(preferences.getStringList('bookmarks'), ['10:28']);
     expect(find.text('Urungkan'), findsOneWidget);
+    // Tunggu snackbar selesai masuk agar tombolnya bisa disentuh.
+    await tester.pump(const Duration(seconds: 1));
     // Tap Urungkan: item harus kembali ke daftar dan tersimpan.
-    await tester.tap(find.text('Urungkan'));
+    await tester.tap(find.byType(SnackBarAction));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
