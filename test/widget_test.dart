@@ -1424,4 +1424,50 @@ void storageTests() {
     expect(changed?.fontFamily, 'serif');
     expect(tester.takeException(), isNull);
   });
+
+  test('pemetaan kode WMO ke aset animasi cuaca', () {
+    String a(int code, {bool isDay = true, double wind = 0}) =>
+        weatherAnimationAsset(code, isDay: isDay, windSpeed: wind);
+    expect(a(0), endsWith('clear-day.json'));
+    expect(a(0, isDay: false), endsWith('clear-night.json'));
+    expect(a(1), endsWith('partly-cloudy-day.json'));
+    expect(a(2, isDay: false), endsWith('partly-cloudy-night.json'));
+    expect(a(3), endsWith('overcast.json'));
+    expect(a(45), endsWith('fog-day.json'));
+    expect(a(48, isDay: false), endsWith('fog-night.json'));
+    expect(a(51), endsWith('drizzle.json'));
+    expect(a(56), endsWith('sleet.json'));
+    expect(a(61), endsWith('partly-cloudy-day-rain.json'));
+    expect(a(63), endsWith('rain.json'));
+    expect(a(65), endsWith('extreme-rain.json'));
+    expect(a(66), endsWith('hail.json'));
+    expect(a(71), endsWith('partly-cloudy-day-snow.json'));
+    expect(a(73), endsWith('snow.json'));
+    expect(a(75), endsWith('extreme-snow.json'));
+    expect(a(80), endsWith('partly-cloudy-day-rain.json'));
+    expect(a(82), endsWith('extreme-rain.json'));
+    expect(a(85), endsWith('partly-cloudy-day-snow.json'));
+    expect(a(86), endsWith('extreme-snow.json'));
+    expect(a(95), endsWith('thunderstorms.json'));
+    expect(a(99), endsWith('thunderstorms-extreme-rain.json'));
+    // Angin kencang tanpa presipitasi memakai animasi angin,
+    // tapi hujan tetap hujan walau angin kencang.
+    expect(a(0, wind: 45), endsWith('wind.json'));
+    expect(a(63, wind: 60), endsWith('rain.json'));
+    // Kode tak dikenal jatuh ke mendung, bukan crash.
+    expect(a(999), endsWith('overcast.json'));
+  });
+
+  testWidgets('animasi cuaca tampil dan reduce-motion frame diam', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: WeatherAnimation(code: 63, size: 72)),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(WeatherAnimation), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

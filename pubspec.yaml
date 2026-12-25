@@ -1,7 +1,7 @@
 name: quranx
 description: "Bibz Islamic — offline-first Quran application"
 publish_to: "none"
-version: 1.8.12+17
+version: 1.8.13+18
 
 environment:
   sdk: ">=3.14.0 <4.0.0"
@@ -44,3 +44,4 @@ flutter:
     - assets/brand/bibz_islamic_logo.png
     - assets/audio/adhan_madinah.mp3
     - assets/lottie/mosque_animation.json
+    - assets/lottie/weather/
