@@ -20,10 +20,18 @@ open_surah() {
   adb shell am start -a android.intent.action.VIEW \
     -d "quranx://surah/$1?ayah=$2" "$PKG"
   # Tunggu surah + markup tajwid termuat dari jaringan.
-  for i in $(seq 1 30); do
+  for i in $(seq 1 45); do
     sleep 2
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
     adb pull /sdcard/ui.xml "ui-$4.xml" >/dev/null 2>&1 || true
+    # Dialog ANR Pixel Launcher kadang menutupi app di
+    # emulator CI: ketuk "Wait" lalu buka ulang deep link.
+    if grep -q "isn't responding" "ui-$4.xml" 2>/dev/null; then
+      adb shell input tap 540 1359 || true
+      sleep 2
+      adb shell am start -a android.intent.action.VIEW \
+        -d "quranx://surah/$1?ayah=$2" "$PKG" || true
+    fi
     if grep -q "$3" "ui-$4.xml" 2>/dev/null && \
        grep -q "Ghunnah" "ui-$4.xml" 2>/dev/null; then
       echo "Surah $1 ayat $2 tampil setelah $((i * 2)) detik"
