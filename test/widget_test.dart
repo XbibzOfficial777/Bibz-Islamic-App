@@ -1416,6 +1416,17 @@ void storageTests() {
     expect(surahRevelationTypes[1], 'Madaniyah');
   });
 
+  test('gaya Arab mushaf konsisten dan whitespace tampilan rapi', () {
+    final style = mushafArabicTextStyle();
+    expect(style.fontFamily, arabicFontFamily);
+    expect(style.letterSpacing, 0);
+    expect(style.wordSpacing, 0);
+    expect(style.height, 2.0);
+    expect(mushafStrutStyle().forceStrutHeight, isTrue);
+    expect(mushafDisplayText('  بِسْمِ   ٱللَّهِ  '), 'بِسْمِ ٱللَّهِ');
+    expect(arabicIndicNumber(11), '١١');
+  });
+
   testWidgets('mode mushaf tampil terang dan gelap, bisa ganti mode', (
     tester,
   ) async {
@@ -1466,6 +1477,14 @@ void storageTests() {
       expect(find.textContaining('Halaman 1/'), findsWidgets);
       expect(find.text('Putar surah'), findsOneWidget);
       expect(find.textContaining('Makkiyah'), findsOneWidget);
+      // Satu aliran teks menyambung per halaman, bukan paragraf
+      // per ayat: kedua ayat ada di satu RichText yang sama.
+      final pageText = find.byKey(const ValueKey('mushaf-page-text'));
+      expect(pageText, findsWidgets);
+      final rich = tester.widget<Text>(pageText.first);
+      expect(rich.textAlign, TextAlign.justify);
+      expect(rich.style?.letterSpacing, 0);
+      expect(rich.strutStyle?.forceStrutHeight, isTrue);
       expect(tester.takeException(), isNull);
     }
     // Ganti ke mode daftar ayat.

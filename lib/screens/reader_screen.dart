@@ -295,14 +295,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
-                            ayah.arabic,
+                            mushafDisplayText(ayah.arabic),
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.right,
-                            style: const TextStyle(
-                              fontFamily: arabicFontFamily,
-                              fontSize: 26,
-                              height: 1.8,
-                            ),
+                            strutStyle: mushafStrutStyle(fontSize: 26),
+                            style: mushafArabicTextStyle(fontSize: 26),
                           ),
                           const SizedBox(height: 12),
                           Text(
@@ -541,14 +538,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
               ],
             ),
             Text(
-              ayah.arabic,
+              mushafDisplayText(ayah.arabic),
               textDirection: TextDirection.rtl,
               textAlign: TextAlign.right,
-              style: const TextStyle(
-                fontFamily: arabicFontFamily,
-                fontSize: 29,
-                height: 1.8,
-              ),
+              strutStyle: mushafStrutStyle(fontSize: 29),
+              style: mushafArabicTextStyle(fontSize: 29),
             ),
             if (tajwidAyah == ayah.number) TajwidPanel(text: ayah.arabic),
             if (widget.appearance.showTransliteration) ...[
@@ -875,47 +869,137 @@ class _MushafViewState extends State<_MushafView> {
                       ),
                       const SizedBox(height: 14),
                     ],
-                    for (final ayah in ayahs)
-                      InkWell(
-                        borderRadius: BorderRadius.circular(16),
-                        onTap: () => widget.onAyahTap(ayah),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 6,
-                          ),
-                          child: Text.rich(
-                            TextSpan(
-                              children: [
-                                TextSpan(text: ayah.arabic),
-                                TextSpan(
-                                  text: ' ﴿${ayah.number}﴾',
-                                  style: TextStyle(
-                                    fontFamily: arabicFontFamily,
-                                    fontSize: 17,
-                                    color: scheme.primary,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            textDirection: TextDirection.rtl,
-                            textAlign: TextAlign.justify,
-                            style: TextStyle(
-                              fontFamily: arabicFontFamily,
-                              fontSize: 27,
-                              height: 1.9,
-                              color: scheme.onSurface,
-                            ),
-                          ),
-                        ),
-                      ),
+                    // Satu aliran teks menyambung seperti mushaf:
+                    // ayat tidak lagi paragraf sendiri-sendiri yang
+                    // di-justify satu per satu (itu yang membuat
+                    // spasi antar kata melar tidak rata dan baris
+                    // terlihat acak-acakan). Justify berlaku untuk
+                    // seluruh halaman, penanda ayat menyatu di
+                    // aliran teks, ketuk ayat tetap membuka sheet.
+                    _MushafPageText(
+                      ayahs: ayahs,
+                      onAyahTap: widget.onAyahTap,
+                    ),
                   ],
                 ),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Gaya teks Arab mushaf yang konsisten di semua permukaan.
+/// letterSpacing/wordSpacing wajib 0: spasi huruf tambahan
+/// merusak shaping Arab (huruf tersambung jadi putus dan
+/// harakat terlihat melayang). Tinggi baris 2.0 memberi ruang
+/// harakat atas/bawah Amiri agar tidak tabrakan antar baris.
+TextStyle mushafArabicTextStyle({double fontSize = 27, Color? color}) =>
+    TextStyle(
+      fontFamily: arabicFontFamily,
+      fontSize: fontSize,
+      height: 2.0,
+      letterSpacing: 0,
+      wordSpacing: 0,
+      color: color,
+    );
+
+/// Strut memaksa tinggi tiap baris sama persis, jadi baseline
+/// antar baris rata seperti mushaf cetak walau satu baris
+/// harakatnya lebih tinggi dari baris lain.
+StrutStyle mushafStrutStyle({double fontSize = 27}) => StrutStyle(
+  fontFamily: arabicFontFamily,
+  fontSize: fontSize,
+  height: 2.0,
+  forceStrutHeight: true,
+);
+
+/// Rapikan whitespace tampilan saja (isi ayat tidak diubah):
+/// spasi ganda/awal/akhir dari sumber membuat justify melar
+/// tidak rata, jadi disatukan jadi satu spasi.
+String mushafDisplayText(String arabic) =>
+    arabic.trim().replaceAll(RegExp(r'\s+'), ' ');
+
+/// Angka ayat Arab-Indic untuk penanda mushaf.
+String arabicIndicNumber(int number) => number
+    .toString()
+    .split('')
+    .map((digit) => String.fromCharCode(0x0660 + int.parse(digit)))
+    .join();
+
+/// Teks satu halaman mushaf sebagai satu aliran menyambung.
+/// Ketuk ayat mana pun membuka sheet ayat itu lewat recognizer
+/// per span; recognizer dibuang saat widget dibuang.
+class _MushafPageText extends StatefulWidget {
+  const _MushafPageText({required this.ayahs, required this.onAyahTap});
+
+  final List<Ayah> ayahs;
+  final ValueChanged<Ayah> onAyahTap;
+
+  @override
+  State<_MushafPageText> createState() => _MushafPageTextState();
+}
+
+class _MushafPageTextState extends State<_MushafPageText> {
+  final _recognizers = <TapGestureRecognizer>[];
+
+  @override
+  void dispose() {
+    for (final recognizer in _recognizers) {
+      recognizer.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    for (final recognizer in _recognizers) {
+      recognizer.dispose();
+    }
+    _recognizers.clear();
+    final spans = <InlineSpan>[];
+    for (final ayah in widget.ayahs) {
+      final recognizer = TapGestureRecognizer()
+        ..onTap = () => widget.onAyahTap(ayah);
+      _recognizers.add(recognizer);
+      spans.add(
+        TextSpan(
+          text: '${mushafDisplayText(ayah.arabic)} ',
+          recognizer: recognizer,
+        ),
+      );
+      spans.add(
+        TextSpan(
+          text: '﴿${arabicIndicNumber(ayah.number)}﴾ ',
+          recognizer: recognizer,
+          style: TextStyle(
+            fontFamily: arabicFontFamily,
+            fontSize: 20,
+            height: 2.0,
+            letterSpacing: 0,
+            wordSpacing: 0,
+            color: scheme.primary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      );
+    }
+    // Font sistem besar dibatasi untuk teks mushaf agar halaman
+    // tetap rapi dan tidak overflow; halaman tetap bisa scroll.
+    final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      child: Text.rich(
+        TextSpan(children: spans),
+        key: const ValueKey('mushaf-page-text'),
+        textDirection: TextDirection.rtl,
+        textAlign: TextAlign.justify,
+        textScaler: scaler,
+        strutStyle: mushafStrutStyle(),
+        style: mushafArabicTextStyle(color: scheme.onSurface),
       ),
     );
   }
