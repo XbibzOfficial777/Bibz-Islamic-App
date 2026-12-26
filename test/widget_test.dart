@@ -2084,6 +2084,9 @@ void storageTests() {
     expect(find.text('Hari ini: 3'), findsOneWidget);
     expect(TasbihStore(preferences).todayTotal(), 3);
     // Tombol -1 konsisten mengurangi hitungan dan Hari ini.
+    // Tunggu snackbar hilang dulu agar tidak menutupi tombol -1.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('-1'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('2'), findsOneWidget);
