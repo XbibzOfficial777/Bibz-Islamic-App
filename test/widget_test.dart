@@ -740,7 +740,11 @@ void main() {
     expect(find.text('QuranX'), findsOneWidget);
     expect(find.text('Tasbih Digital'), findsOneWidget);
     // Kartu Tasbih Digital mendorong daftar ke bawah; gulir dulu.
-    await tester.scrollUntilVisible(find.text('Surah pilihan'), 200);
+    await tester.scrollUntilVisible(
+      find.text('Surah pilihan'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Surah pilihan'), findsOneWidget);
     expect(find.text('Quran'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -2048,11 +2052,15 @@ void storageTests() {
     expect(find.text('Hari ini: 3'), findsOneWidget);
     // Ganti ke tampilan Manik lalu Minimal, hitungan tetap.
     await tester.tap(find.text('Manik'));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump();
     expect(find.text('3'), findsOneWidget);
     expect(TasbihStore(preferences).style, TasbihStyle.manik);
     await tester.tap(find.text('Minimal'));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump();
     expect(find.text('3'), findsOneWidget);
     expect(TasbihStore(preferences).style, TasbihStyle.minimal);
     // Reset dengan konfirmasi.
