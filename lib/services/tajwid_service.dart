@@ -107,16 +107,16 @@ List<TajwidSegment> parseTajwidMarkup(String markup) {
       if (match != null) {
         stack.add(match.group(1)!);
         index += match.end;
-        continue;
+      } else {
+        // Kurung buka yang bukan markup tajwid (kurung
+        // literal rusak di data QS. 32:3 "[ٮٰ]"): jangan tampil.
+        index++;
       }
-    } else if (char == ']') {
-      // Penutup span, atau kurung literal rusak di data
-      // (QS. 32:3 "[ٮٰ]"): dua-duanya tidak ditampilkan.
-      if (stack.isNotEmpty) stack.removeLast();
-      index++;
       continue;
-    } else if (char == '[') {
-      // Kurung buka yang bukan markup tajwid: jangan tampil.
+    } else if (char == ']') {
+      // Penutup span, atau kurung literal rusak di data:
+      // dua-duanya tidak ditampilkan.
+      if (stack.isNotEmpty) stack.removeLast();
       index++;
       continue;
     }
