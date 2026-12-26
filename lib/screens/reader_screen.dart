@@ -990,15 +990,54 @@ class _MushafPageTextState extends State<_MushafPageText> {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-      child: Text.rich(
-        TextSpan(children: spans),
-        key: const ValueKey('mushaf-page-text'),
-        textDirection: TextDirection.rtl,
-        textAlign: TextAlign.justify,
-        textScaler: scaler,
-        strutStyle: mushafStrutStyle(),
-        style: mushafArabicTextStyle(color: scheme.onSurface),
+      // Ketukan ditangani di level halaman lalu dipetakan ke
+      // ayat di posisi itu: recognizer span saja kalah arena
+      // gestur dari page-curl, ketuk ayat jadi tidak membuka
+      // sheet. Geser halaman tetap milik page-curl.
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: (details) {
+          final box = context.findRenderObject() as RenderBox?;
+          if (box == null) return;
+          final paragraph = _findParagraph(box);
+          if (paragraph == null) {
+            widget.onAyahTap(widget.ayahs.first);
+            return;
+          }
+          final local = paragraph.globalToLocal(details.globalPosition);
+          final position = paragraph.getPositionForOffset(local);
+          final span = paragraph.text.getSpanForPosition(position);
+          if (span is TextSpan && span.recognizer is TapGestureRecognizer) {
+            (span.recognizer! as TapGestureRecognizer).onTap?.call();
+          } else {
+            widget.onAyahTap(widget.ayahs.first);
+          }
+        },
+        child: Text.rich(
+          TextSpan(children: spans),
+          key: const ValueKey('mushaf-page-text'),
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.justify,
+          textScaler: scaler,
+          strutStyle: mushafStrutStyle(),
+          style: mushafArabicTextStyle(color: scheme.onSurface),
+        ),
       ),
     );
+  }
+
+  RenderParagraph? _findParagraph(RenderObject root) {
+    RenderParagraph? found;
+    void visit(RenderObject node) {
+      if (found != null) return;
+      if (node is RenderParagraph) {
+        found = node;
+        return;
+      }
+      node.visitChildren(visit);
+    }
+
+    visit(root);
+    return found;
   }
 }
