@@ -69,18 +69,35 @@ class TajwidSegment {
 /// a idgham bighunnah, u idgham bilaghunnah,
 /// d idgham mutajanisain, b idgham mutaqaribain,
 /// w idgham syafawi, i iqlab, q qalqalah.
-List<TajwidSegment> parseTajwidMarkup(String markup) {
-  final segments = <TajwidSegment>[];
-  final stack = <String>[];
-  final buffer = StringBuffer();
-  void flush() {
-    if (buffer.isEmpty) return;
-    segments.add(
-      TajwidSegment(stack.isEmpty ? null : stack.last, buffer.toString()),
-    );
-    buffer.clear();
-  }
+/// Tanda yang tidak boleh memulai span sendiri: harakat dan
+/// tanda anotasi Uthmani (waqf, saktah, tanda kecil) adalah
+/// combining mark, sedangkan tatweel, waw/yeh kecil, dan
+/// ZWNJ/ZWJ menempel pada huruf sebelumnya. Audit data
+/// quran-tajweed seluruh 114 surah (6.236 ayat) menemukan
+/// 32.570 batas markup tepat sebelum tanda seperti ini;
+/// span warna yang dimulai dari tanda gabungan memutus
+/// shaping Arab sehingga tandanya melayang/bertumpuk
+/// (contoh QS. 4:12 وَلَهُۥٓ, tanda ۥٓ terpisah dari هُ).
+bool _attachesToPreviousRune(int rune) =>
+    rune == 0x0640 || // tatweel (ـٰ)
+    rune == 0x06e5 || // waw kecil (ۥ)
+    rune == 0x06e6 || // yeh kecil (ۦ)
+    rune == 0x200c || // ZWNJ sebelum tanda waqf
+    rune == 0x200d || // ZWJ
+    (rune >= 0x0610 && rune <= 0x061a) ||
+    (rune >= 0x064b && rune <= 0x065f) || // harakat, syaddah, maddah
+    rune == 0x0670 || // alef superscript (ٰ)
+    (rune >= 0x06d6 && rune <= 0x06dc) || // tanda waqf kecil
+    (rune >= 0x06df && rune <= 0x06e4) ||
+    rune == 0x06e7 ||
+    rune == 0x06e8 ||
+    (rune >= 0x06ea && rune <= 0x06ed);
 
+List<TajwidSegment> parseTajwidMarkup(String markup) {
+  // Langkah 1: kode hukum per rune, persis dari markup.
+  final runes = <int>[];
+  final codes = <String?>[];
+  final stack = <String>[];
   var index = 0;
   while (index < markup.length) {
     final char = markup[index];
@@ -88,23 +105,88 @@ List<TajwidSegment> parseTajwidMarkup(String markup) {
       final match = RegExp(r'^\[([a-z])(?::\d+)?\[')
           .firstMatch(markup.substring(index));
       if (match != null) {
-        flush();
         stack.add(match.group(1)!);
         index += match.end;
-        continue;
+      } else {
+        // Kurung buka yang bukan markup tajwid (kurung
+        // literal rusak di data QS. 32:3 "[ٮٰ]"): jangan tampil.
+        index++;
       }
-    } else if (char == ']' && stack.isNotEmpty) {
-      flush();
-      stack.removeLast();
+      continue;
+    } else if (char == ']') {
+      // Penutup span, atau kurung literal rusak di data:
+      // dua-duanya tidak ditampilkan.
+      if (stack.isNotEmpty) stack.removeLast();
       index++;
       continue;
     }
-    buffer.write(char);
-    index++;
+    final rune = markup.substring(index).runes.first;
+    runes.add(rune);
+    codes.add(stack.isEmpty ? null : stack.last);
+    index += String.fromCharCode(rune).length;
   }
-  flush();
+
+  // Langkah 2: kelompokkan per grapheme cluster (huruf dasar
+  // + semua harakat/tanda yang menempel padanya) dan beri
+  // satu kode untuk seluruh cluster: kode huruf dasarnya,
+  // atau kode hukum pertama di cluster bila huruf dasarnya
+  // tanpa kode (mis. harakat mad di atas huruf biasa).
+  // Dengan begitu tidak ada span yang dimulai dari tanda
+  // gabungan dan shaping tidak putus di tengah cluster,
+  // di surah mana pun. Isi teks tidak berubah sama sekali.
+  final segments = <TajwidSegment>[];
+  var start = 0;
+  while (start < runes.length) {
+    var end = start + 1;
+    while (end < runes.length && _attachesToPreviousRune(runes[end])) {
+      end++;
+    }
+    String? code = codes[start];
+    if (code == null) {
+      for (var i = start + 1; i < end; i++) {
+        if (codes[i] != null) {
+          code = codes[i];
+          break;
+        }
+      }
+    }
+    final text = String.fromCharCodes(runes.sublist(start, end));
+    if (segments.isNotEmpty && segments.last.code == code) {
+      segments[segments.length - 1] = TajwidSegment(
+        code,
+        segments.last.text + text,
+      );
+    } else {
+      segments.add(TajwidSegment(code, text));
+    }
+    start = end;
+  }
   return segments;
 }
+
+/// Tanda waqf/anotasi yang glyph-nya di Amiri Quran duduk
+/// sangat tinggi (jim ۚ, laa, qaf-laa, sad-laa, tiga titik
+/// mu'anaqah, saktah, dan kawan-kawannya: dasar glyph
+/// 1,3em di atas baseline) atau sangat rendah (tanda low
+/// stop/meem). Pada ukuran penuh tanda itu melayang di sela
+/// antarbaris dan terlihat menempel ke baris di atasnya,
+/// seperti screenshot QS. 4:12. Tanda ini dirender lebih
+/// kecil (lihat ayahSpans) agar duduk tepat di atas harakat
+/// kata yang ditandainya, seperti mushaf cetak. Tanda yang
+/// posisinya sudah pas (mim iqlab ۢ, waw/yeh kecil, sajdah,
+/// rubu' hizb) tidak termasuk.
+bool isWaqfAnnotationMark(int rune) =>
+    (rune >= 0x06d6 && rune <= 0x06dc) || // sad-laa..seen kecil
+    rune == 0x06df ||
+    rune == 0x06e0 ||
+    rune == 0x06e1 ||
+    rune == 0x06e3 || // seen rendah
+    rune == 0x06e4 ||
+    rune == 0x06e7 ||
+    rune == 0x06e8 ||
+    rune == 0x06ea || // low stop
+    rune == 0x06ec ||
+    rune == 0x06ed; // meem rendah
 
 /// Teks Uthmani polos dari markup tajwid (tanpa kode).
 String stripTajwidMarkup(String markup) =>

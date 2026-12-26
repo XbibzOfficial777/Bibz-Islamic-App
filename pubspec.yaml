@@ -1,7 +1,7 @@
 name: quranx
 description: "Bibz Islamic — offline-first Quran application"
 publish_to: "none"
-version: 1.8.27+32
+version: 1.8.28+33
 
 environment:
   sdk: ">=3.14.0 <4.0.0"

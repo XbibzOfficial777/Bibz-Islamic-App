@@ -71,29 +71,50 @@ class _ReaderScreenState extends State<ReaderScreen> {
     TapGestureRecognizer? recognizer,
   }) {
     final markup = tajwidMarkup?[ayah.number];
-    if (markup == null) {
-      return [
-        TextSpan(
-          text: '${mushafDisplayText(ayah.arabic)} ',
-          style: baseStyle,
-          recognizer: recognizer,
-        ),
-      ];
-    }
+    final segments = markup == null
+        ? [TajwidSegment(null, mushafDisplayText(ayah.arabic))]
+        : parseTajwidMarkup(markup);
     final brightness = Theme.of(context).brightness;
-    return [
-      for (final segment in parseTajwidMarkup(markup))
-        TextSpan(
-          text: segment.text,
-          recognizer: recognizer,
-          style: tajwidMode && segment.code != null
-              ? baseStyle.copyWith(
-                  color: tajwidRuleColor(segment.code!, brightness),
-                )
-              : baseStyle,
-        ),
-      TextSpan(text: ' ', style: baseStyle, recognizer: recognizer),
-    ];
+    final spans = <InlineSpan>[];
+    for (final segment in segments) {
+      final style = tajwidMode && segment.code != null
+          ? baseStyle.copyWith(
+              color: tajwidRuleColor(segment.code!, brightness),
+            )
+          : baseStyle;
+      // Tanda waqf/anotasi (jim ۚ, laa, qaf-laa, tiga titik,
+      // saktah, dst) dirender 0,66x: glyph Amiri Quran untuk
+      // tanda itu dasarnya 1,3em di atas baseline sehingga
+      // pada ukuran penuh melayang di sela antarbaris. Lebih
+      // kecil membuatnya duduk tepat di atas harakat kata
+      // yang ditandai, konsisten di semua surah. Huruf dan
+      // harakatnya sendiri tidak pernah dipecah dari cluster.
+      final buffer = StringBuffer();
+      var bufferIsMark = false;
+      void flush() {
+        if (buffer.isEmpty) return;
+        spans.add(
+          TextSpan(
+            text: buffer.toString(),
+            recognizer: recognizer,
+            style: bufferIsMark
+                ? style.copyWith(fontSize: (style.fontSize ?? 24) * 0.66)
+                : style,
+          ),
+        );
+        buffer.clear();
+      }
+
+      for (final rune in segment.text.runes) {
+        final isMark = isWaqfAnnotationMark(rune);
+        if (buffer.isNotEmpty && isMark != bufferIsMark) flush();
+        bufferIsMark = isMark;
+        buffer.writeCharCode(rune);
+      }
+      flush();
+    }
+    spans.add(TextSpan(text: ' ', style: baseStyle, recognizer: recognizer));
+    return spans;
   }
 
   Future<void> _setMushafMode(bool value) async {
