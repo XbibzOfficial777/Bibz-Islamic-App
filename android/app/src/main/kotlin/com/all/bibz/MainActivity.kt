@@ -85,7 +85,18 @@ class MainActivity : FlutterActivity() {
                 try {
                     when (call.method) {
                         "playAdhanNow" -> {
-                            AdhanAudioService.start(this)
+                            // Uji audio eksplisit dari user: tetap bunyi
+                            // walau suara adzan terjadwal nonaktif.
+                            AdhanAudioService.start(this, forceSound = true)
+                            result.success(null)
+                        }
+                        "setAdhanSoundEnabled" -> {
+                            val enabled = call.argument<Boolean>("enabled")
+                                ?: true
+                            getSharedPreferences(ADHAN_PREFS, MODE_PRIVATE)
+                                .edit()
+                                .putBoolean("sound_enabled", enabled)
+                                .apply()
                             result.success(null)
                         }
                         "scheduleAdhanAlarms" -> {

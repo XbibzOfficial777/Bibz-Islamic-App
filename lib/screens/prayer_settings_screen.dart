@@ -49,6 +49,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen>
   // selesai: izin latar belakang dicek dari sistem, auto-start
   // HyperOS tidak ada API resmi sehingga ditandai selesai
   // setelah user membuka pengaturannya dan kembali ke app.
+  bool adhanSoundEnabled = true;
   bool batteryOk = false;
   bool autoStartDone = false;
   bool _openedAutoStart = false;
@@ -58,6 +59,7 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen>
   void initState() {
     super.initState();
     reminders = PrayerReminderService(widget.repository.store.preferences);
+    adhanSoundEnabled = reminders.adhanSoundEnabled;
     final savedDetection = readDetectedLocation(
       widget.repository.store.preferences,
     );
@@ -715,6 +717,25 @@ class _PrayerSettingsScreenState extends State<PrayerSettingsScreen>
                               )
                               .toList(),
                         );
+                      },
+                    ),
+                  ),
+                  Card(
+                    child: SwitchListTile(
+                      secondary: Icon(
+                        adhanSoundEnabled
+                            ? Icons.volume_up_outlined
+                            : Icons.volume_off_outlined,
+                        color: scheme.primary,
+                      ),
+                      title: const Text('Suara adzan'),
+                      subtitle: const Text(
+                        'Nonaktif: notifikasi tetap muncul tanpa suara',
+                      ),
+                      value: adhanSoundEnabled,
+                      onChanged: (value) async {
+                        setState(() => adhanSoundEnabled = value);
+                        await reminders.setAdhanSoundEnabled(value);
                       },
                     ),
                   ),

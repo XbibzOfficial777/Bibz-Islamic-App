@@ -171,6 +171,20 @@ class PrayerReminderService {
   bool get remindersEnabled =>
       preferences.getBool('prayer_reminders_enabled') ?? false;
 
+  /// Suara adzan saat waktu sholat wajib tiba. Default aktif.
+  /// Nonaktif: notifikasi tetap muncul, suara tidak diputar.
+  bool get adhanSoundEnabled =>
+      preferences.getBool('adhan_sound_enabled') ?? true;
+
+  Future<void> setAdhanSoundEnabled(bool enabled) async {
+    await preferences.setBool('adhan_sound_enabled', enabled);
+    // Langsung ke native tanpa initialize penuh: handler channel
+    // selalu terdaftar, prefs native dibaca jalur alarm.
+    await _adhanAudioChannel.invokeMethod<void>('setAdhanSoundEnabled', {
+      'enabled': enabled,
+    });
+  }
+
   /// Daftarkan file nada adzan terpilih ke pemutar native.
   /// null = kembali ke nada bawaan lokal (raw resource).
   Future<void> setAdhanSoundFile(String? path) async {
@@ -187,6 +201,15 @@ class PrayerReminderService {
       android: AndroidInitializationSettings('@drawable/ic_stat_adhan'),
     );
     await plugin.initialize(settings: settings);
+    // Samakan setting suara adzan ke native: jalur alarm membaca
+    // prefs native yang sama walau app ditutup/reboot.
+    try {
+      await _adhanAudioChannel.invokeMethod<void>('setAdhanSoundEnabled', {
+        'enabled': adhanSoundEnabled,
+      });
+    } catch (_) {
+      // Native belum siap; toggle berikutnya menyinkronkan lagi.
+    }
     await _cancelLegacyDuplicateNotifications();
     await _recordPendingNativeAudioError();
   }
@@ -325,9 +348,9 @@ class PrayerReminderService {
     final notificationDetails = NotificationDetails(
       android:
           details ??
-          (_customAdhanSoundUsable == false
-              ? _fallbackDetails
-              : _androidDetails),
+          (!adhanSoundEnabled || _customAdhanSoundUsable != false
+              ? _androidDetails
+              : _fallbackDetails),
     );
     try {
       try {
@@ -370,7 +393,9 @@ class PrayerReminderService {
         title: title,
         body: body,
         scheduledDate: scheduledDate,
-        notificationDetails: NotificationDetails(android: _fallbackDetails),
+        notificationDetails: NotificationDetails(
+          android: adhanSoundEnabled ? _fallbackDetails : _androidDetails,
+        ),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         payload: payload,
       );
@@ -526,7 +551,8 @@ class PrayerReminderService {
             alarm['triggerAtMillis']! as int,
           ),
           payload: alarm['payload']! as String,
-          details: _fallbackDetails,
+          // Suara adzan nonaktif: notifikasi tetap muncul, senyap.
+          details: adhanSoundEnabled ? _fallbackDetails : _androidDetails,
         );
       }
     }
