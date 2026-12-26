@@ -346,7 +346,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
                             onPressed: state == AyahAudioButtonState.loading
                                 ? null
                                 : () => _toggleAyah(ayah),
-                            icon: Icon(icon),
+                            icon: state == AyahAudioButtonState.loading
+                                ? const WavyCircularProgress(size: 18)
+                                : Icon(icon),
                             label: Text(label),
                           );
                         },
@@ -508,7 +510,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
                             child: child,
                           ),
                         ),
-                        child: Icon(icon, key: ValueKey(state)),
+                        child: state == AyahAudioButtonState.loading
+                            ? WavyCircularProgress(
+                                key: ValueKey(state),
+                                size: 18,
+                              )
+                            : Icon(icon, key: ValueKey(state)),
                       ),
                       label: AnimatedSwitcher(
                         duration: const Duration(milliseconds: 200),
@@ -734,7 +741,9 @@ class _MushafViewState extends State<_MushafView> {
                     : widget.onToggleSurah,
                 icon: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 200),
-                  child: Icon(icon, key: ValueKey(state)),
+                  child: state == AyahAudioButtonState.loading
+                      ? WavyCircularProgress(key: ValueKey(state), size: 18)
+                      : Icon(icon, key: ValueKey(state)),
                 ),
                 label: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 200),
