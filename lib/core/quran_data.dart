@@ -6,10 +6,17 @@ part of '../main.dart';
 /// tofu seperti font sistem di sebagian perangkat.
 const arabicFontFamily = 'Amiri';
 
-/// Font khusus teks mushaf (Amiri Quran, OFL): harakat,
-/// tanda waqaf, dan glyph Uthmani dirancang untuk teks
-/// Quran berharakat penuh, menempel rapi tidak melayang.
-const mushafFontFamily = 'AmiriQuran';
+/// Font teks mushaf (Scheherazade New, OFL): naskh untuk
+/// teks Quran berharakat penuh. Tanda waqf/anotasi Uthmani
+/// (jim ۚ, qaf-laa ۗ, laa, tiga titik, saktah, dst) di font
+/// ini dasar glyph-nya +-0,73em di atas baseline, jadi
+/// menempel tepat di atas harakat kata yang ditandai.
+/// Font sebelumnya (Amiri Quran) dasar glyph tandanya
+/// 1,31em sehingga tanda melayang di sela antarbaris dan
+/// terlihat bertumpuk dengan baris di atasnya, walau
+/// cluster-nya utuh (screenshot Ali 'Imran 3:4, tanda
+/// qaf-laa di ٱلْفُرْقَانَ dan شَدِيدٌ).
+const mushafFontFamily = 'ScheherazadeNew';
 
 const apiBaseUrl = 'https://bibzislamicc.vercel.app/api/v1';
 

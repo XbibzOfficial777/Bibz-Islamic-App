@@ -1540,32 +1540,14 @@ void storageTests() {
     // titik, saktah, sajdah, rubu hizb) ikut teraudit.
     expect(segmentCount, greaterThan(50000));
     expect(annotationCount, greaterThan(5000));
-    // Tanda waqf/anotasi tinggi-rendah dirender lebih kecil
-    // agar tidak melayang antarbaris; tanda yang posisinya
-    // sudah pas tidak ikut dikecilkan.
-    for (final rune in [
-      0x06d6,
-      0x06d7,
-      0x06d8,
-      0x06d9,
-      0x06da,
-      0x06db,
-      0x06dc,
-      0x06df,
-      0x06e0,
-      0x06e3,
-      0x06e4,
-      0x06e7,
-      0x06e8,
-      0x06ea,
-      0x06ec,
-      0x06ed,
-    ]) {
-      expect(isWaqfAnnotationMark(rune), isTrue, reason: '$rune');
-    }
-    for (final rune in [0x06de, 0x06e2, 0x06e5, 0x06e6, 0x06e9, 0x064e]) {
-      expect(isWaqfAnnotationMark(rune), isFalse, reason: '$rune');
-    }
+    // Tanda waqf/anotasi tidak dipecah jadi span sendiri dan
+    // tidak dikecilkan: yang membuatnya menempel adalah font
+    // mushaf Scheherazade New, dasar glyph tanda waqf-nya
+    // +-0,73em di atas baseline (font sebelumnya 1,31em,
+    // tanda melayang di sela antarbaris, screenshot Ali
+    // 'Imran 3:4 tanda qaf-laa). Coverage font ini lengkap
+    // untuk seluruh codepoint fixture di atas.
+    expect(mushafFontFamily, 'ScheherazadeNew');
   });
 
   test('deep link surah terparse, route lain ditolak', () {
@@ -1626,6 +1608,11 @@ void storageTests() {
       await tester.pumpAndSettle();
       expect(find.textContaining('Halaman 1/'), findsWidgets);
       expect(find.text('Putar surah'), findsOneWidget);
+      // Legenda tajwid terlihat penuh, tidak terpotong kanan:
+      // label terakhir pun ada di layar sempit.
+      for (final label in ['Mad', 'Ghunnah', 'Qalqalah', 'Senyap']) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
       expect(find.textContaining('Makkiyah'), findsOneWidget);
       // Satu aliran teks menyambung per halaman, bukan paragraf
       // per ayat: kedua ayat ada di satu RichText yang sama.
