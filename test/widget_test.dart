@@ -501,6 +501,42 @@ void main() {
     expect(shouldFetchLocationOnStartup(restored != null), isFalse);
   });
 
+  test('adhan sound toggle defaults on, persists, syncs to native', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final reminders = PrayerReminderService(preferences);
+    expect(reminders.adhanSoundEnabled, isTrue);
+
+    final calls = <MethodCall>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('quranx/adhan_audio'),
+      (call) async {
+        calls.add(call);
+        return null;
+      },
+    );
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('quranx/adhan_audio'),
+        null,
+      );
+    });
+
+    await reminders.setAdhanSoundEnabled(false);
+    expect(reminders.adhanSoundEnabled, isFalse);
+    expect(preferences.getBool('adhan_sound_enabled'), isFalse);
+    expect(calls.single.method, 'setAdhanSoundEnabled');
+    expect(calls.single.arguments, {'enabled': false});
+
+    await reminders.setAdhanSoundEnabled(true);
+    expect(reminders.adhanSoundEnabled, isTrue);
+    expect(preferences.getBool('adhan_sound_enabled'), isTrue);
+    expect(calls.last.arguments, {'enabled': true});
+  });
+
   test('native adhan uses an explicit Android resource URI', () {
     expect(
       quranxAdhanResourceUri,

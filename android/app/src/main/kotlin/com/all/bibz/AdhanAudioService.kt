@@ -21,10 +21,16 @@ class AdhanAudioService : Service() {
         const val ACTION_STOP = "com.all.bibz.STOP_ADHAN"
         const val ACTION_REPOST = "com.all.bibz.REPOST_ADHAN_NOTIFICATION"
 
-        fun start(context: android.content.Context, title: String? = null, body: String? = null) {
+        fun start(
+            context: android.content.Context,
+            title: String? = null,
+            body: String? = null,
+            forceSound: Boolean = false,
+        ) {
             val intent = Intent(context, AdhanAudioService::class.java).apply {
                 putExtra("title", title ?: "Waktu sholat")
                 putExtra("body", body ?: "Waktu sholat telah masuk")
+                putExtra("force_sound", forceSound)
             }
             androidx.core.content.ContextCompat.startForegroundService(context, intent)
         }
@@ -32,6 +38,9 @@ class AdhanAudioService : Service() {
 
     private var player: MediaPlayer? = null
     private var lastIntent: Intent? = null
+    // Notifikasi senyap (suara nonaktif) harus tetap tampil setelah
+    // service berhenti; onDestroy tidak boleh menghapusnya.
+    private var keepNotification = false
 
     override fun onCreate() {
         super.onCreate()
@@ -74,6 +83,29 @@ class AdhanAudioService : Service() {
                 .putLong("last_payload_at", now).apply()
         }
         lastIntent = intent
+        // Suara adzan nonaktif (setting user, dibaca dari prefs yang
+        // sama walau app ditutup/reboot): notifikasi tetap muncul
+        // satu, di lock screen, bisa ditutup normal, tanpa suara
+        // dan tanpa tombol Hentikan.
+        val soundEnabled = intent?.getBooleanExtra("force_sound", false) == true ||
+            prefs.getBoolean("sound_enabled", true)
+        if (!soundEnabled) {
+            startForeground(
+                NOTIFICATION_ID,
+                playbackNotification(intent, soundEnabled = false),
+            )
+            AdhanAlarmScheduler.refreshWaitingNotification(this)
+            keepNotification = true
+            // Lepas dari foreground tapi notifikasi tetap tampil.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                stopForeground(STOP_FOREGROUND_DETACH)
+            } else {
+                @Suppress("DEPRECATION")
+                stopForeground(false)
+            }
+            stopSelf()
+            return START_NOT_STICKY
+        }
         startForeground(NOTIFICATION_ID, playbackNotification(intent))
         playAdhan()
         // Perbarui notifikasi "Sedang Menunggu Sholat ..." ke jadwal
@@ -156,7 +188,10 @@ class AdhanAudioService : Service() {
             .apply()
     }
 
-    private fun playbackNotification(intent: Intent?): Notification {
+    private fun playbackNotification(
+        intent: Intent?,
+        soundEnabled: Boolean = true,
+    ): Notification {
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
         val pendingIntent = launchIntent?.let {
             PendingIntent.getActivity(
@@ -184,7 +219,7 @@ class AdhanAudioService : Service() {
             repostIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_adhan)
             .setContentTitle(intent?.getStringExtra("title") ?: "Waktu sholat")
             .setContentText(
@@ -193,21 +228,30 @@ class AdhanAudioService : Service() {
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            // Tidak bisa di-hide/dihapus selama adzan berkumandang:
-            // ongoing + tidak auto-cancel; bila OS tetap mengizinkan
-            // swipe, deleteIntent menampilkan lagi selama masih bunyi.
-            .setOngoing(true)
-            .setAutoCancel(false)
-            .setDeleteIntent(repostPendingIntent)
             .setSilent(true)
             .setContentIntent(pendingIntent)
             .setFullScreenIntent(pendingIntent, true)
-            .addAction(
-                R.drawable.ic_stat_adhan,
-                "Hentikan",
-                stopPendingIntent,
-            )
-            .build()
+        if (soundEnabled) {
+            // Tidak bisa di-hide/dihapus selama adzan berkumandang:
+            // ongoing + tidak auto-cancel; bila OS tetap mengizinkan
+            // swipe, deleteIntent menampilkan lagi selama masih bunyi.
+            builder
+                .setOngoing(true)
+                .setAutoCancel(false)
+                .setDeleteIntent(repostPendingIntent)
+                .addAction(
+                    R.drawable.ic_stat_adhan,
+                    "Hentikan",
+                    stopPendingIntent,
+                )
+        } else {
+            // Suara nonaktif: notifikasi biasa, bisa ditutup normal,
+            // tidak ada yang perlu dihentikan.
+            builder
+                .setOngoing(false)
+                .setAutoCancel(true)
+        }
+        return builder.build()
     }
 
     private fun createPlaybackChannel() {
@@ -229,6 +273,10 @@ class AdhanAudioService : Service() {
 
     override fun onDestroy() {
         stopPlayer()
+        if (keepNotification) {
+            super.onDestroy()
+            return
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE)
         } else {
