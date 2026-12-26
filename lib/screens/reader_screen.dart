@@ -876,10 +876,7 @@ class _MushafViewState extends State<_MushafView> {
                     // terlihat acak-acakan). Justify berlaku untuk
                     // seluruh halaman, penanda ayat menyatu di
                     // aliran teks, ketuk ayat tetap membuka sheet.
-                    _MushafPageText(
-                      ayahs: ayahs,
-                      onAyahTap: widget.onAyahTap,
-                    ),
+                    _MushafPageText(ayahs: ayahs, onAyahTap: widget.onAyahTap),
                   ],
                 ),
               ),
@@ -989,7 +986,9 @@ class _MushafPageTextState extends State<_MushafPageText> {
     }
     // Font sistem besar dibatasi untuk teks mushaf agar halaman
     // tetap rapi dan tidak overflow; halaman tetap bisa scroll.
-    final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
+    final scaler = MediaQuery.textScalerOf(
+      context,
+    ).clamp(maxScaleFactor: 1.3);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
       child: Text.rich(
