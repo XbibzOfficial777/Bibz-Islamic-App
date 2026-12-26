@@ -491,36 +491,39 @@ class _TasbihScreenState extends State<TasbihScreen>
   Widget _circleStyle(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Center(
-      child: _pulseWrap(
-        SizedBox(
-          width: 300,
-          height: 300,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              TweenAnimationBuilder<double>(
-                tween: Tween(end: _progress),
-                duration: const Duration(milliseconds: 350),
-                curve: Curves.easeOutCubic,
-                builder: (context, value, _) => CustomPaint(
-                  size: const Size(300, 300),
-                  painter: _TasbihRingPainter(
-                    progress: value,
-                    trackColor: scheme.surfaceContainerHighest,
-                    progressColor: scheme.primary,
-                    glowColor: scheme.primary.withValues(alpha: 0.18),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: _pulseWrap(
+          SizedBox(
+            width: 300,
+            height: 300,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                TweenAnimationBuilder<double>(
+                  tween: Tween(end: _progress),
+                  duration: const Duration(milliseconds: 350),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, value, _) => CustomPaint(
+                    size: const Size(300, 300),
+                    painter: _TasbihRingPainter(
+                      progress: value,
+                      trackColor: scheme.surfaceContainerHighest,
+                      progressColor: scheme.primary,
+                      glowColor: scheme.primary.withValues(alpha: 0.18),
+                    ),
                   ),
                 ),
-              ),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _dzikirText(context),
-                  const SizedBox(height: 8),
-                  _countText(context, size: 72),
-                ],
-              ),
-            ],
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _dzikirText(context),
+                    const SizedBox(height: 8),
+                    _countText(context, size: 72),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -537,39 +540,42 @@ class _TasbihScreenState extends State<TasbihScreen>
         ? count % 33
         : (_inCycle * beadCount / _cycleLength).floor();
     return Center(
-      child: _pulseWrap(
-        SizedBox(
-          width: 310,
-          height: 310,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              TweenAnimationBuilder<double>(
-                tween: Tween(end: count.toDouble()),
-                duration: const Duration(milliseconds: 380),
-                curve: Curves.easeOutCubic,
-                builder: (context, value, _) => CustomPaint(
-                  size: const Size(310, 310),
-                  painter: _TasbihBeadsPainter(
-                    beadCount: beadCount,
-                    lit: lit,
-                    rotation: value * (2 * math.pi / beadCount),
-                    beadColor: scheme.surfaceContainerHighest,
-                    litColor: scheme.primary,
-                    headColor: scheme.tertiary,
-                    stringColor: scheme.outlineVariant,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: _pulseWrap(
+          SizedBox(
+            width: 310,
+            height: 310,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                TweenAnimationBuilder<double>(
+                  tween: Tween(end: count.toDouble()),
+                  duration: const Duration(milliseconds: 380),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, value, _) => CustomPaint(
+                    size: const Size(310, 310),
+                    painter: _TasbihBeadsPainter(
+                      beadCount: beadCount,
+                      lit: lit,
+                      rotation: value * (2 * math.pi / beadCount),
+                      beadColor: scheme.surfaceContainerHighest,
+                      litColor: scheme.primary,
+                      headColor: scheme.tertiary,
+                      stringColor: scheme.outlineVariant,
+                    ),
                   ),
                 ),
-              ),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _dzikirText(context),
-                  const SizedBox(height: 8),
-                  _countText(context, size: 64),
-                ],
-              ),
-            ],
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _dzikirText(context),
+                    const SizedBox(height: 8),
+                    _countText(context, size: 64),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -586,37 +592,40 @@ class _TasbihScreenState extends State<TasbihScreen>
       scheme.tertiaryContainer,
     ];
     return Center(
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 600),
-        curve: Curves.easeOutCubic,
-        margin: const EdgeInsets.all(24),
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
-        decoration: BoxDecoration(
-          color: hues[_cycles % hues.length].withValues(alpha: 0.55),
-          borderRadius: BorderRadius.circular(36),
-        ),
-        child: _pulseWrap(
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _dzikirText(context),
-              const SizedBox(height: 12),
-              _countText(context, size: 110),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: 220,
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(end: _progress),
-                  duration: const Duration(milliseconds: 350),
-                  curve: Curves.easeOutCubic,
-                  builder: (context, value, _) => LinearProgressIndicator(
-                    value: value,
-                    minHeight: 8,
-                    borderRadius: BorderRadius.circular(8),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 600),
+          curve: Curves.easeOutCubic,
+          margin: const EdgeInsets.all(24),
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
+          decoration: BoxDecoration(
+            color: hues[_cycles % hues.length].withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(36),
+          ),
+          child: _pulseWrap(
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _dzikirText(context),
+                const SizedBox(height: 12),
+                _countText(context, size: 110),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: 220,
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(end: _progress),
+                    duration: const Duration(milliseconds: 350),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, value, _) => LinearProgressIndicator(
+                      value: value,
+                      minHeight: 8,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
