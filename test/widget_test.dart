@@ -1471,10 +1471,7 @@ void storageTests() {
       isTrue,
     );
     // Tanda waqf jim menempel pada cluster huruf sebelumnya.
-    expect(
-      segments.any((segment) => segment.text.contains('دٌ‌ۚ')),
-      isTrue,
-    );
+    expect(segments.any((segment) => segment.text.contains('دٌ‌ۚ')), isTrue);
     for (final segment in segments) {
       final first = segment.text.runes.first;
       expect(
@@ -1529,7 +1526,8 @@ void storageTests() {
         expect(
           startsWithMark,
           isFalse,
-          reason: 'span dimulai tanda gabungan U+'
+          reason:
+              'span dimulai tanda gabungan U+'
               '${first.toRadixString(16)}: ${segment.text}',
         );
         annotationCount += segment.text.runes
