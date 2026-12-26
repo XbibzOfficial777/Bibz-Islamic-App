@@ -1418,13 +1418,45 @@ void storageTests() {
 
   test('gaya Arab mushaf konsisten dan whitespace tampilan rapi', () {
     final style = mushafArabicTextStyle();
-    expect(style.fontFamily, arabicFontFamily);
+    expect(style.fontFamily, mushafFontFamily);
     expect(style.letterSpacing, 0);
     expect(style.wordSpacing, 0);
-    expect(style.height, 2.0);
+    expect(style.height, 1.9);
+    expect(style.fontSize, 24);
     expect(mushafStrutStyle().forceStrutHeight, isTrue);
     expect(mushafDisplayText('  بِسْمِ   ٱللَّهِ  '), 'بِسْمِ ٱللَّهِ');
     expect(arabicIndicNumber(11), '١١');
+  });
+
+  test('markup tajwid AlQuran Cloud terparse per hukum', () {
+    // Potongan nyata An-Nisa' ayat 1 dari edition quran-tajweed.
+    const markup =
+        'يَ[o[ـٰٓ]أَيُّهَا [h:82[ٱ][l[ل][g[نّ]َاسُ '
+        'إِ[g[نّ]َ [h:80[ٱ]للَّهَ كَانَ عَلَيْكُمْ رَقِيبًا';
+    final segments = parseTajwidMarkup(markup);
+    expect(
+      stripTajwidMarkup(markup),
+      'يَـٰٓأَيُّهَا ٱلنَّاسُ إِنَّ ٱللَّهَ كَانَ عَلَيْكُمْ رَقِيبًا',
+    );
+    final codes = segments.map((segment) => segment.code).toSet();
+    expect(codes, containsAll(<String>['o', 'h', 'l', 'g']));
+    // Warna tiap kelompok hukum berbeda, gelap dan terang.
+    for (final brightness in Brightness.values) {
+      final colors = tajwidLegend
+          .map((item) => tajwidRuleColor(item.$2, brightness))
+          .toSet();
+      expect(colors.length, tajwidLegend.length);
+    }
+    expect(const QuranXAppearance().tajwidMode, isTrue);
+  });
+
+  test('deep link surah terparse, route lain ditolak', () {
+    expect(parseSurahDeepLink('quranx://surah/4?ayah=1')?.surah, 4);
+    expect(parseSurahDeepLink('quranx://surah/4?ayah=1')?.ayah, 1);
+    expect(parseSurahDeepLink('/surah/36')?.surah, 36);
+    expect(parseSurahDeepLink('/'), isNull);
+    expect(parseSurahDeepLink('quranx://surah/999'), isNull);
+    expect(parseSurahDeepLink(null), isNull);
   });
 
   testWidgets('mode mushaf tampil terang dan gelap, bisa ganti mode', (

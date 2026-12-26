@@ -25,6 +25,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
   final scrollController = ScrollController();
   int? tajwidAyah;
 
+  /// Markup tajwid Uthmani per ayat (AlQuran Cloud, dicache
+  /// offline). Null selagi memuat / bila tidak tersedia:
+  /// reader memakai teks Arab biasa.
+  Map<int, String>? tajwidMarkup;
+  late bool tajwidMode;
+
   /// Mode mushaf (per halaman, geser seperti membuka kertas)
   /// atau mode daftar ayat. Pilihan tersimpan.
   late bool mushafMode;
@@ -35,7 +41,59 @@ class _ReaderScreenState extends State<ReaderScreen> {
     mushafMode =
         widget.repository.store.preferences.getBool('reader_mushaf_mode') ??
         true;
+    tajwidMode = widget.appearance.tajwidMode;
     _load();
+    _loadTajwidMarkup();
+  }
+
+  Future<void> _loadTajwidMarkup() async {
+    final markup = await TajwidMarkupService(
+      widget.repository.store.preferences,
+    ).markupForSurah(widget.number);
+    if (mounted && markup != null) {
+      setState(() => tajwidMarkup = markup);
+    }
+  }
+
+  Future<void> _setTajwidMode(bool value) async {
+    setState(() => tajwidMode = value);
+    final store = widget.repository.store;
+    await store.saveAppearance(store.appearance().copyWith(tajwidMode: value));
+  }
+
+  /// Span teks satu ayat: berwarna per hukum tajwid bila
+  /// Mode tajwid aktif dan markup tersedia; teks Uthmani
+  /// polos bila markup ada tapi mode mati; teks Arab sumber
+  /// app bila markup belum/tidak tersedia.
+  List<InlineSpan> ayahSpans(
+    Ayah ayah, {
+    required TextStyle baseStyle,
+    TapGestureRecognizer? recognizer,
+  }) {
+    final markup = tajwidMarkup?[ayah.number];
+    if (markup == null) {
+      return [
+        TextSpan(
+          text: '${mushafDisplayText(ayah.arabic)} ',
+          style: baseStyle,
+          recognizer: recognizer,
+        ),
+      ];
+    }
+    final brightness = Theme.of(context).brightness;
+    return [
+      for (final segment in parseTajwidMarkup(markup))
+        TextSpan(
+          text: segment.text,
+          recognizer: recognizer,
+          style: tajwidMode && segment.code != null
+              ? baseStyle.copyWith(
+                  color: tajwidRuleColor(segment.code!, brightness),
+                )
+              : baseStyle,
+        ),
+      TextSpan(text: ' ', style: baseStyle, recognizer: recognizer),
+    ];
   }
 
   Future<void> _setMushafMode(bool value) async {
@@ -215,6 +273,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
         title: Text(data.nameLatin),
         actions: [
           IconButton(
+            tooltip: tajwidMode ? 'Matikan warna tajwid' : 'Mode tajwid',
+            onPressed: () => _setTajwidMode(!tajwidMode),
+            icon: Icon(
+              Icons.palette_outlined,
+              color: tajwidMode ? Theme.of(context).colorScheme.primary : null,
+            ),
+          ),
+          IconButton(
             tooltip: mushafMode ? 'Mode daftar ayat' : 'Mode mushaf',
             onPressed: () => _setMushafMode(!mushafMode),
             icon: AnimatedSwitcher(
@@ -231,32 +297,40 @@ class _ReaderScreenState extends State<ReaderScreen> {
           ),
         ],
       ),
-      body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 300),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeInCubic,
-        child: mushafMode
-            ? _MushafView(
-                key: const ValueKey('mushaf'),
-                surah: data,
-                initialAyah: widget.initialAyah,
-                audio: widget.audio,
-                onToggleSurah: () => _toggleSurahAudio(data),
-                onAyahTap: _showAyahSheet,
-                onPageAyah: (ayah) =>
-                    widget.repository.store.saveLastRead(widget.number, ayah),
-              )
-            : ListView.builder(
-                key: const ValueKey('list'),
-                controller: scrollController,
-                scrollCacheExtent: const ScrollCacheExtent.pixels(400),
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                itemCount: data.ayahs.length + 1,
-                itemBuilder: (context, index) {
-                  if (index == 0) return _header(data);
-                  return _ayahCard(data.ayahs[index - 1]);
-                },
-              ),
+      body: Column(
+        children: [
+          if (tajwidMode) const _TajwidLegend(),
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              child: mushafMode
+                  ? _MushafView(
+                      key: const ValueKey('mushaf'),
+                      surah: data,
+                      initialAyah: widget.initialAyah,
+                      audio: widget.audio,
+                      onToggleSurah: () => _toggleSurahAudio(data),
+                      onAyahTap: _showAyahSheet,
+                      onPageAyah: (ayah) => widget.repository.store
+                          .saveLastRead(widget.number, ayah),
+                      ayahSpans: ayahSpans,
+                    )
+                  : ListView.builder(
+                      key: const ValueKey('list'),
+                      controller: scrollController,
+                      scrollCacheExtent: const ScrollCacheExtent.pixels(400),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                      itemCount: data.ayahs.length + 1,
+                      itemBuilder: (context, index) {
+                        if (index == 0) return _header(data);
+                        return _ayahCard(data.ayahs[index - 1]);
+                      },
+                    ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -294,12 +368,21 @@ class _ReaderScreenState extends State<ReaderScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                            mushafDisplayText(ayah.arabic),
+                          Text.rich(
+                            TextSpan(
+                              children: ayahSpans(
+                                ayah,
+                                baseStyle: mushafArabicTextStyle(
+                                  fontSize: 25,
+                                  color: Theme.of(sheetContext)
+                                      .colorScheme
+                                      .onSurface,
+                                ),
+                              ),
+                            ),
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.right,
-                            strutStyle: mushafStrutStyle(fontSize: 26),
-                            style: mushafArabicTextStyle(fontSize: 26),
+                            strutStyle: mushafStrutStyle(fontSize: 25),
                           ),
                           const SizedBox(height: 12),
                           Text(
@@ -521,7 +604,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     );
                   },
                 ),
-                if (widget.appearance.tajwidMode)
+                if (tajwidMode)
                   IconButton(
                     tooltip: 'Analisis Tajwid',
                     onPressed: () => setState(
@@ -537,12 +620,19 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   ),
               ],
             ),
-            Text(
-              mushafDisplayText(ayah.arabic),
+            Text.rich(
+              TextSpan(
+                children: ayahSpans(
+                  ayah,
+                  baseStyle: mushafArabicTextStyle(
+                    fontSize: 26,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+              ),
               textDirection: TextDirection.rtl,
               textAlign: TextAlign.right,
-              strutStyle: mushafStrutStyle(fontSize: 29),
-              style: mushafArabicTextStyle(fontSize: 29),
+              strutStyle: mushafStrutStyle(fontSize: 26),
             ),
             if (tajwidAyah == ayah.number) TajwidPanel(text: ayah.arabic),
             if (widget.appearance.showTransliteration) ...[
@@ -631,6 +721,7 @@ class _MushafView extends StatefulWidget {
     required this.onToggleSurah,
     required this.onAyahTap,
     required this.onPageAyah,
+    required this.ayahSpans,
   });
 
   final Surah surah;
@@ -641,6 +732,14 @@ class _MushafView extends StatefulWidget {
 
   /// Ayat pertama halaman yang sedang dibuka (posisi terakhir).
   final ValueChanged<int> onPageAyah;
+
+  /// Pembangun span teks ayat (berwarna tajwid bila aktif).
+  final List<InlineSpan> Function(
+    Ayah ayah, {
+    required TextStyle baseStyle,
+    TapGestureRecognizer? recognizer,
+  })
+  ayahSpans;
 
   @override
   State<_MushafView> createState() => _MushafViewState();
@@ -876,7 +975,11 @@ class _MushafViewState extends State<_MushafView> {
                     // terlihat acak-acakan). Justify berlaku untuk
                     // seluruh halaman, penanda ayat menyatu di
                     // aliran teks, ketuk ayat tetap membuka sheet.
-                    _MushafPageText(ayahs: ayahs, onAyahTap: widget.onAyahTap),
+                    _MushafPageText(
+                      ayahs: ayahs,
+                      onAyahTap: widget.onAyahTap,
+                      ayahSpans: widget.ayahSpans,
+                    ),
                   ],
                 ),
               ),
@@ -889,15 +992,16 @@ class _MushafViewState extends State<_MushafView> {
 }
 
 /// Gaya teks Arab mushaf yang konsisten di semua permukaan.
+/// Font Amiri Quran (khusus mushaf): harakat menempel rapi.
 /// letterSpacing/wordSpacing wajib 0: spasi huruf tambahan
-/// merusak shaping Arab (huruf tersambung jadi putus dan
-/// harakat terlihat melayang). Tinggi baris 2.0 memberi ruang
-/// harakat atas/bawah Amiri agar tidak tabrakan antar baris.
-TextStyle mushafArabicTextStyle({double fontSize = 27, Color? color}) =>
+/// merusak shaping Arab. Ukuran 24 (bukan 27) agar satu baris
+/// memuat cukup kata: justify tidak lagi melar spasi antar
+/// kata berlebihan seperti screenshot An-Nisa' v1.8.26.
+TextStyle mushafArabicTextStyle({double fontSize = 24, Color? color}) =>
     TextStyle(
-      fontFamily: arabicFontFamily,
+      fontFamily: mushafFontFamily,
       fontSize: fontSize,
-      height: 2.0,
+      height: 1.9,
       letterSpacing: 0,
       wordSpacing: 0,
       color: color,
@@ -906,10 +1010,10 @@ TextStyle mushafArabicTextStyle({double fontSize = 27, Color? color}) =>
 /// Strut memaksa tinggi tiap baris sama persis, jadi baseline
 /// antar baris rata seperti mushaf cetak walau satu baris
 /// harakatnya lebih tinggi dari baris lain.
-StrutStyle mushafStrutStyle({double fontSize = 27}) => StrutStyle(
-  fontFamily: arabicFontFamily,
+StrutStyle mushafStrutStyle({double fontSize = 24}) => StrutStyle(
+  fontFamily: mushafFontFamily,
   fontSize: fontSize,
-  height: 2.0,
+  height: 1.9,
   forceStrutHeight: true,
 );
 
@@ -930,10 +1034,20 @@ String arabicIndicNumber(int number) => number
 /// Ketuk ayat mana pun membuka sheet ayat itu lewat recognizer
 /// per span; recognizer dibuang saat widget dibuang.
 class _MushafPageText extends StatefulWidget {
-  const _MushafPageText({required this.ayahs, required this.onAyahTap});
+  const _MushafPageText({
+    required this.ayahs,
+    required this.onAyahTap,
+    required this.ayahSpans,
+  });
 
   final List<Ayah> ayahs;
   final ValueChanged<Ayah> onAyahTap;
+  final List<InlineSpan> Function(
+    Ayah ayah, {
+    required TextStyle baseStyle,
+    TapGestureRecognizer? recognizer,
+  })
+  ayahSpans;
 
   @override
   State<_MushafPageText> createState() => _MushafPageTextState();
@@ -962,9 +1076,10 @@ class _MushafPageTextState extends State<_MushafPageText> {
       final recognizer = TapGestureRecognizer()
         ..onTap = () => widget.onAyahTap(ayah);
       _recognizers.add(recognizer);
-      spans.add(
-        TextSpan(
-          text: '${mushafDisplayText(ayah.arabic)} ',
+      spans.addAll(
+        widget.ayahSpans(
+          ayah,
+          baseStyle: mushafArabicTextStyle(color: scheme.onSurface),
           recognizer: recognizer,
         ),
       );
@@ -973,9 +1088,9 @@ class _MushafPageTextState extends State<_MushafPageText> {
           text: '﴿${arabicIndicNumber(ayah.number)}﴾ ',
           recognizer: recognizer,
           style: TextStyle(
-            fontFamily: arabicFontFamily,
-            fontSize: 20,
-            height: 2.0,
+            fontFamily: mushafFontFamily,
+            fontSize: 19,
+            height: 1.9,
             letterSpacing: 0,
             wordSpacing: 0,
             color: scheme.primary,
@@ -1039,5 +1154,43 @@ class _MushafPageTextState extends State<_MushafPageText> {
 
     visit(root);
     return found;
+  }
+}
+
+/// Legenda warna tajwid, satu baris geser horizontal di atas
+/// reader saat Mode tajwid aktif.
+class _TajwidLegend extends StatelessWidget {
+  const _TajwidLegend();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SizedBox(
+      height: 36,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        itemCount: tajwidLegend.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
+        itemBuilder: (context, index) {
+          final (label, code) = tajwidLegend[index];
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: tajwidRuleColor(code, theme.brightness),
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 5),
+              Text(label, style: theme.textTheme.labelMedium),
+            ],
+          );
+        },
+      ),
+    );
   }
 }
