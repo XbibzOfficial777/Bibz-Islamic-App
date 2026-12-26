@@ -211,12 +211,15 @@ class _TasbihScreenState extends State<TasbihScreen>
 
   Future<void> _reset() async {
     if (count == 0) return;
+    final resetDzikir = dzikir;
     final previous = count;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Reset hitungan?'),
-        content: Text('${dzikir.latin}: $previous dihitung dari awal lagi.'),
+        content: Text(
+          '${resetDzikir.latin}: $previous dihitung dari awal lagi.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -230,19 +233,40 @@ class _TasbihScreenState extends State<TasbihScreen>
       ),
     );
     if (confirmed != true || !mounted) return;
-    setState(() => count = 0);
-    await store.setCount(dzikir.id, 0);
+    // Reset benar-benar mengosongkan hitungan itu, termasuk
+    // kontribusinya ke total "Hari ini": total hari ini berkurang
+    // sebesar hitungan yang direset (tidak sampai negatif bila
+    // sebagian hitungan berasal dari hari sebelumnya).
+    final removedFromToday = previous.clamp(0, todayTotal);
+    setState(() {
+      count = 0;
+      todayTotal -= removedFromToday;
+    });
+    await store.setCount(resetDzikir.id, 0);
+    await store.addToday(-removedFromToday);
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('Hitungan ${dzikir.latin} direset'),
+          content: Text('Hitungan ${resetDzikir.latin} direset'),
           action: SnackBarAction(
             label: 'Urungkan',
             onPressed: () async {
-              if (mounted) setState(() => count = previous);
-              await store.setCount(dzikir.id, previous);
+              // Kembalikan persis yang direset: hitungan dzikir itu
+              // dan total hari ini, tanpa menghapus ketukan baru
+              // yang sempat masuk sesudah reset.
+              if (mounted) {
+                setState(() {
+                  if (dzikir.id == resetDzikir.id) count += previous;
+                  todayTotal += removedFromToday;
+                });
+              }
+              await store.setCount(
+                resetDzikir.id,
+                store.countOf(resetDzikir.id) + previous,
+              );
+              await store.addToday(removedFromToday);
             },
           ),
         ),
@@ -328,21 +352,37 @@ class _TasbihScreenState extends State<TasbihScreen>
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: SegmentedButton<TasbihStyle>(
+                  // Label tidak boleh patah dua baris ("Lingkara n")
+                  // di layar sempit: ikon lebih kecil, padding rapat,
+                  // tanpa ikon centang terpilih yang makan tempat,
+                  // dan tiap label dipaksa satu baris.
+                  showSelectedIcon: false,
+                  style: SegmentedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 10,
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
                   segments: const [
                     ButtonSegment(
                       value: TasbihStyle.lingkaran,
-                      icon: Icon(Icons.donut_large_outlined),
-                      label: Text('Lingkaran'),
+                      icon: Icon(Icons.donut_large_outlined, size: 18),
+                      label: Text('Lingkaran', maxLines: 1, softWrap: false),
                     ),
                     ButtonSegment(
                       value: TasbihStyle.manik,
-                      icon: Icon(Icons.bubble_chart_outlined),
-                      label: Text('Manik'),
+                      icon: Icon(Icons.bubble_chart_outlined, size: 18),
+                      label: Text('Manik', maxLines: 1, softWrap: false),
                     ),
                     ButtonSegment(
                       value: TasbihStyle.minimal,
-                      icon: Icon(Icons.text_fields),
-                      label: Text('Minimal'),
+                      icon: Icon(Icons.text_fields, size: 18),
+                      label: Text('Minimal', maxLines: 1, softWrap: false),
                     ),
                   ],
                   selected: {style},

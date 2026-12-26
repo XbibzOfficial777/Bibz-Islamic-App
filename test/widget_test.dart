@@ -2071,11 +2071,47 @@ void storageTests() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('0'), findsOneWidget);
     expect(TasbihStore(preferences).countOf('subhanallah'), 0);
-    // Urungkan mengembalikan hitungan.
+    // Regresi 1.8.24: sesudah reset total "Hari ini" tetap
+    // menghitung hitungan yang baru direset (0 tapi Hari ini: 191).
+    expect(find.text('Hari ini: 0'), findsOneWidget);
+    expect(TasbihStore(preferences).todayTotal(), 0);
+    // Urungkan mengembalikan hitungan DAN total hari ini persis.
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.byType(SnackBarAction));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('3'), findsOneWidget);
     expect(TasbihStore(preferences).countOf('subhanallah'), 3);
+    expect(find.text('Hari ini: 3'), findsOneWidget);
+    expect(TasbihStore(preferences).todayTotal(), 3);
+    // Tombol -1 konsisten mengurangi hitungan dan Hari ini.
+    await tester.tap(find.text('-1'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('2'), findsOneWidget);
+    expect(TasbihStore(preferences).countOf('subhanallah'), 2);
+    expect(find.text('Hari ini: 2'), findsOneWidget);
+    expect(TasbihStore(preferences).todayTotal(), 2);
+  });
+
+  testWidgets('tasbih: label Lingkaran satu baris di layar sempit', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+      MaterialApp(home: TasbihScreen(preferences: preferences)),
+    );
+    await tester.pump();
+    // Regresi screenshot 2026-12-26: "Lingkaran" patah jadi
+    // "Lingkara n" dua baris.
+    final label = tester.widget<Text>(find.text('Lingkaran'));
+    expect(label.maxLines, 1);
+    expect(label.softWrap, isFalse);
+    expect(tester.getSize(find.text('Lingkaran')).height, lessThan(24));
+    expect(find.text('Manik'), findsOneWidget);
+    expect(find.text('Minimal'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
