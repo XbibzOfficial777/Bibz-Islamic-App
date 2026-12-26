@@ -1,7 +1,7 @@
 name: quranx
 description: "Bibz Islamic — offline-first Quran application"
 publish_to: "none"
-version: 1.8.26+31
+version: 1.8.27+32
 
 environment:
   sdk: ">=3.14.0 <4.0.0"
@@ -52,3 +52,8 @@ flutter:
         - asset: assets/fonts/Amiri-Regular.ttf
         - asset: assets/fonts/Amiri-Bold.ttf
           weight: 700
+    # Amiri Quran (OFL): varian khusus mushaf, harakat dan
+    # tanda Uthmani dirancang menempel rapi di teks Quran.
+    - family: AmiriQuran
+      fonts:
+        - asset: assets/fonts/AmiriQuran-Regular.ttf

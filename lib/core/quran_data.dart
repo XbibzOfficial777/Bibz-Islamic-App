@@ -6,6 +6,11 @@ part of '../main.dart';
 /// tofu seperti font sistem di sebagian perangkat.
 const arabicFontFamily = 'Amiri';
 
+/// Font khusus teks mushaf (Amiri Quran, OFL): harakat,
+/// tanda waqaf, dan glyph Uthmani dirancang untuk teks
+/// Quran berharakat penuh, menempel rapi tidak melayang.
+const mushafFontFamily = 'AmiriQuran';
+
 const apiBaseUrl = 'https://bibzislamicc.vercel.app/api/v1';
 
 class SurahSummary {

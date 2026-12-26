@@ -8,7 +8,7 @@ class QuranXAppearance {
     this.textScale = 1.0,
     this.showTranslation = true,
     this.showTransliteration = true,
-    this.tajwidMode = false,
+    this.tajwidMode = true,
     this.seasonalThemeEnabled = true,
     this.seasonalPreview = 'auto',
   });
@@ -109,7 +109,7 @@ extension AppearanceStore on LocalStore {
       textScale: preferences.getDouble('text_scale') ?? 1.0,
       showTranslation: preferences.getBool('show_translation') ?? true,
       showTransliteration: preferences.getBool('show_transliteration') ?? true,
-      tajwidMode: preferences.getBool('tajwid_mode') ?? false,
+      tajwidMode: preferences.getBool('tajwid_mode') ?? true,
       seasonalThemeEnabled:
           preferences.getBool('seasonal_theme_enabled') ?? true,
       seasonalPreview: preferences.getString('seasonal_preview') ?? 'auto',

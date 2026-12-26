@@ -50,6 +50,25 @@ Future<void> main() async {
   );
 }
 
+/// Parse tautan langsung surah: `quranx://surah/4?ayah=1`,
+/// `/surah/4`, atau nama route mentah dari platform.
+/// Null bila bukan tautan surah yang valid.
+({int surah, int ayah})? parseSurahDeepLink(String? route) {
+  if (route == null || route.isEmpty || route == '/') return null;
+  final uri = Uri.tryParse(route);
+  if (uri == null) return null;
+  final segments = uri.pathSegments.where((part) => part.isNotEmpty).toList();
+  int? surah;
+  if (uri.host == 'surah' && segments.isNotEmpty) {
+    surah = int.tryParse(segments.first);
+  } else if (segments.length >= 2 && segments.first == 'surah') {
+    surah = int.tryParse(segments[1]);
+  }
+  if (surah == null || surah < 1 || surah > 114) return null;
+  final ayah = int.tryParse(uri.queryParameters['ayah'] ?? '') ?? 1;
+  return (surah: surah, ayah: ayah < 1 ? 1 : ayah);
+}
+
 class BibzApp extends StatefulWidget {
   const BibzApp({super.key, required this.repository, this.downloads});
   final QuranRepository repository;
@@ -272,16 +291,50 @@ class _BibzAppState extends State<BibzApp> with WidgetsBindingObserver {
           ),
         );
       },
-      home: HomeScreen(
-        repository: widget.repository,
-        appearance: appearance,
-        onAppearanceChanged: setAppearance,
-        audio: audio,
-        network: network,
-        downloads: downloads,
-        seasonal: seasonal,
-        todaySeasonal: _todaySeasonal,
-      ),
+      onGenerateInitialRoutes: (initialRoute) {
+        final home = MaterialPageRoute<void>(
+          settings: const RouteSettings(name: '/'),
+          builder: (_) => HomeScreen(
+            repository: widget.repository,
+            appearance: appearance,
+            onAppearanceChanged: setAppearance,
+            audio: audio,
+            network: network,
+            downloads: downloads,
+            seasonal: seasonal,
+            todaySeasonal: _todaySeasonal,
+          ),
+        );
+        final link = parseSurahDeepLink(initialRoute);
+        if (link == null) return [home];
+        return [
+          home,
+          MaterialPageRoute<void>(
+            settings: RouteSettings(name: initialRoute),
+            builder: (_) => ReaderScreen(
+              repository: widget.repository,
+              number: link.surah,
+              initialAyah: link.ayah,
+              appearance: appearance,
+              audio: audio,
+            ),
+          ),
+        ];
+      },
+      onGenerateRoute: (settings) {
+        final link = parseSurahDeepLink(settings.name);
+        if (link == null) return null;
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => ReaderScreen(
+            repository: widget.repository,
+            number: link.surah,
+            initialAyah: link.ayah,
+            appearance: appearance,
+            audio: audio,
+          ),
+        );
+      },
     ),
   );
 }
