@@ -727,6 +727,19 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             _drawerItem(
               context,
+              icon: Icons.radio_button_checked_outlined,
+              label: 'Tasbih Digital',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => TasbihScreen(
+                    preferences: widget.repository.store.preferences,
+                  ),
+                ),
+              ),
+            ),
+            _drawerItem(
+              context,
               icon: Icons.cloud_outlined,
               label: 'Cuaca & Gempa BMKG',
               onTap: () => Navigator.push(
@@ -1044,6 +1057,29 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
           ],
+          const SizedBox(height: 16),
+          Card(
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                child: Icon(
+                  Icons.radio_button_checked_outlined,
+                  color: Theme.of(context).colorScheme.onPrimaryContainer,
+                ),
+              ),
+              title: const Text('Tasbih Digital'),
+              subtitle: const Text('Dzikir dengan 3 tampilan'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => TasbihScreen(
+                    preferences: widget.repository.store.preferences,
+                  ),
+                ),
+              ),
+            ),
+          ),
           const SizedBox(height: 24),
           Text('Surah pilihan', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),

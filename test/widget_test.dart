@@ -1994,4 +1994,77 @@ void storageTests() {
     expect(deduped.map((a) => a['id']), [5006, 5007, 5016]);
     expect(deduped.first['title'], 'Maghrib');
   });
+
+  test(
+    'tasbih: hitungan per dzikir, target, tampilan, getar persisten',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await SharedPreferences.getInstance();
+      final store = TasbihStore(preferences);
+      await store.setCount('subhanallah', 17);
+      await store.setCount('alhamdulillah', 5);
+      await store.setSelectedId('alhamdulillah');
+      await store.setTarget(100);
+      await store.setStyle(TasbihStyle.manik);
+      await store.setHaptic(false);
+      await store.addToday(22);
+      // Instance baru membaca data yang sama (app dibuka lagi).
+      final reopened = TasbihStore(preferences);
+      expect(reopened.countOf('subhanallah'), 17);
+      expect(reopened.countOf('alhamdulillah'), 5);
+      expect(reopened.selectedId, 'alhamdulillah');
+      expect(reopened.target, 100);
+      expect(reopened.style, TasbihStyle.manik);
+      expect(reopened.haptic, isFalse);
+      expect(reopened.todayTotal(), 22);
+      // Reset satu dzikir tidak menyentuh dzikir lain.
+      await reopened.setCount('alhamdulillah', 0);
+      expect(reopened.countOf('alhamdulillah'), 0);
+      expect(reopened.countOf('subhanallah'), 17);
+    },
+  );
+
+  testWidgets('tasbih: ketuk menghitung, ganti tampilan, reset + urungkan', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+      MaterialApp(home: TasbihScreen(preferences: preferences)),
+    );
+    await tester.pump();
+    expect(find.text('Tasbih Digital'), findsOneWidget);
+    expect(find.text('Subhanallah'), findsWidgets);
+    // Ketuk area besar tiga kali.
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byKey(const ValueKey('tasbih-tap-area')));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.text('3'), findsOneWidget);
+    expect(TasbihStore(preferences).countOf('subhanallah'), 3);
+    expect(find.text('Hari ini: 3'), findsOneWidget);
+    // Ganti ke tampilan Manik lalu Minimal, hitungan tetap.
+    await tester.tap(find.text('Manik'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('3'), findsOneWidget);
+    expect(TasbihStore(preferences).style, TasbihStyle.manik);
+    await tester.tap(find.text('Minimal'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('3'), findsOneWidget);
+    expect(TasbihStore(preferences).style, TasbihStyle.minimal);
+    // Reset dengan konfirmasi.
+    await tester.tap(find.text('Reset').last);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Reset hitungan?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Reset'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('0'), findsOneWidget);
+    expect(TasbihStore(preferences).countOf('subhanallah'), 0);
+    // Urungkan mengembalikan hitungan.
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byType(SnackBarAction));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('3'), findsOneWidget);
+    expect(TasbihStore(preferences).countOf('subhanallah'), 3);
+  });
 }
