@@ -63,3 +63,4 @@ part 'screens/search_screen.dart';
 part 'screens/prayer_settings_screen.dart';
 part 'screens/donate_about_screen.dart';
 part 'screens/weather_quake_screen.dart';
+part 'screens/tasbih_screen.dart';
