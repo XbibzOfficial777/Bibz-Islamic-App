@@ -2,6 +2,7 @@
 // demi package material_ui/cupertino_ui; migrasi itu pekerjaan
 // terpisah, app tetap di Material bawaan untuk rilis ini.
 // ignore_for_file: deprecated_member_use
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -1448,6 +1449,99 @@ void storageTests() {
       expect(colors.length, tajwidLegend.length);
     }
     expect(const QuranXAppearance().tajwidMode, isTrue);
+  });
+
+  test('span tajwid tidak memecah huruf dari harakat/tanda waqf', () {
+    // QS. 4:12 potongan yang dilingkari user: وَلَهُۥٓ dan
+    // وَلَدٌۚ (tanda waqf jim). Sebelumnya ۥٓ jadi span
+    // sendiri terpisah dari هُ sehingga tandanya melayang.
+    const markup =
+        'وَلَ[f:2608[دٌ‌ۚ ف]َإِن كَانَ لَهُنَّ وَلَدٌ‌ۚ '
+        'أَوِ [h:2620[ٱ]مْرَأَ[a:2621[ةٌ و]َلَهُ[o[ۥٓ] أَخٌ';
+    final segments = parseTajwidMarkup(markup);
+    expect(
+      segments.map((segment) => segment.text).join(),
+      'وَلَدٌ‌ۚ فَإِن كَانَ لَهُنَّ وَلَدٌ‌ۚ أَوِ ٱمْرَأَةٌ وَلَهُۥٓ أَخٌ',
+    );
+    // هُۥٓ satu cluster satu span berwarna mad.
+    expect(
+      segments.any(
+        (segment) => segment.code == 'o' && segment.text.contains('هُۥٓ'),
+      ),
+      isTrue,
+    );
+    // Tanda waqf jim menempel pada cluster huruf sebelumnya.
+    expect(
+      segments.any((segment) => segment.text.contains('دٌ‌ۚ')),
+      isTrue,
+    );
+    for (final segment in segments) {
+      final first = segment.text.runes.first;
+      expect(
+        (first >= 0x064b && first <= 0x065f) ||
+            first == 0x0670 ||
+            (first >= 0x06d6 && first <= 0x06ed) ||
+            first == 0x0640 ||
+            first == 0x06e5 ||
+            first == 0x06e6 ||
+            first == 0x200c,
+        isFalse,
+        reason: 'span dimulai tanda gabungan: ${segment.text}',
+      );
+    }
+  });
+
+  test('audit markup tajwid seluruh 114 surah tidak memecah cluster', () {
+    // Fixture: markup quran-tajweed AlQuran Cloud per ayat,
+    // 114 surah / 6.236 ayat, satu ayat per baris (gzip).
+    final raw = gzip.decode(
+      File('test/fixtures/quran_tajweed_markup.txt.gz').readAsBytesSync(),
+    );
+    final lines = utf8.decode(raw).trim().split('\n');
+    expect(lines.length, 6236);
+    final markupPattern = RegExp(r'\[[a-z](?::\d+)?\[|\[|\]');
+    var segmentCount = 0;
+    var annotationCount = 0;
+    for (final line in lines) {
+      final segments = parseTajwidMarkup(line);
+      segmentCount += segments.length;
+      // Isi ayat utuh: gabungan span = teks tanpa markup.
+      expect(
+        segments.map((segment) => segment.text).join(),
+        line.replaceAll(markupPattern, ''),
+      );
+      for (final segment in segments) {
+        final first = segment.text.runes.first;
+        final startsWithMark =
+            (first >= 0x0610 && first <= 0x061a) ||
+            (first >= 0x064b && first <= 0x065f) ||
+            first == 0x0670 ||
+            (first >= 0x06d6 && first <= 0x06dc) ||
+            (first >= 0x06df && first <= 0x06e4) ||
+            first == 0x06e7 ||
+            first == 0x06e8 ||
+            (first >= 0x06ea && first <= 0x06ed) ||
+            first == 0x0640 ||
+            first == 0x06e5 ||
+            first == 0x06e6 ||
+            first == 0x200c ||
+            first == 0x200d;
+        expect(
+          startsWithMark,
+          isFalse,
+          reason: 'span dimulai tanda gabungan U+'
+              '${first.toRadixString(16)}: ${segment.text}',
+        );
+        annotationCount += segment.text.runes
+            .where((rune) => rune >= 0x06d6 && rune <= 0x06ed)
+            .length;
+      }
+    }
+    // Bukti cakupan: puluhan ribu span dan ribuan tanda
+    // waqf/anotasi (jim, laa, qaf-laa, mim, sad-laa, tiga
+    // titik, saktah, sajdah, rubu hizb) ikut teraudit.
+    expect(segmentCount, greaterThan(50000));
+    expect(annotationCount, greaterThan(5000));
   });
 
   test('deep link surah terparse, route lain ditolak', () {
