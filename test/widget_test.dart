@@ -1540,6 +1540,32 @@ void storageTests() {
     // titik, saktah, sajdah, rubu hizb) ikut teraudit.
     expect(segmentCount, greaterThan(50000));
     expect(annotationCount, greaterThan(5000));
+    // Tanda waqf/anotasi tinggi-rendah dirender lebih kecil
+    // agar tidak melayang antarbaris; tanda yang posisinya
+    // sudah pas tidak ikut dikecilkan.
+    for (final rune in [
+      0x06d6,
+      0x06d7,
+      0x06d8,
+      0x06d9,
+      0x06da,
+      0x06db,
+      0x06dc,
+      0x06df,
+      0x06e0,
+      0x06e3,
+      0x06e4,
+      0x06e7,
+      0x06e8,
+      0x06ea,
+      0x06ec,
+      0x06ed,
+    ]) {
+      expect(isWaqfAnnotationMark(rune), isTrue, reason: '$rune');
+    }
+    for (final rune in [0x06de, 0x06e2, 0x06e5, 0x06e6, 0x06e9, 0x064e]) {
+      expect(isWaqfAnnotationMark(rune), isFalse, reason: '$rune');
+    }
   });
 
   test('deep link surah terparse, route lain ditolak', () {

@@ -164,6 +164,30 @@ List<TajwidSegment> parseTajwidMarkup(String markup) {
   return segments;
 }
 
+/// Tanda waqf/anotasi yang glyph-nya di Amiri Quran duduk
+/// sangat tinggi (jim ۚ, laa, qaf-laa, sad-laa, tiga titik
+/// mu'anaqah, saktah, dan kawan-kawannya: dasar glyph
+/// 1,3em di atas baseline) atau sangat rendah (tanda low
+/// stop/meem). Pada ukuran penuh tanda itu melayang di sela
+/// antarbaris dan terlihat menempel ke baris di atasnya,
+/// seperti screenshot QS. 4:12. Tanda ini dirender lebih
+/// kecil (lihat ayahSpans) agar duduk tepat di atas harakat
+/// kata yang ditandainya, seperti mushaf cetak. Tanda yang
+/// posisinya sudah pas (mim iqlab ۢ, waw/yeh kecil, sajdah,
+/// rubu' hizb) tidak termasuk.
+bool isWaqfAnnotationMark(int rune) =>
+    (rune >= 0x06d6 && rune <= 0x06dc) || // sad-laa..seen kecil
+    rune == 0x06df ||
+    rune == 0x06e0 ||
+    rune == 0x06e1 ||
+    rune == 0x06e3 || // seen rendah
+    rune == 0x06e4 ||
+    rune == 0x06e7 ||
+    rune == 0x06e8 ||
+    rune == 0x06ea || // low stop
+    rune == 0x06ec ||
+    rune == 0x06ed; // meem rendah
+
 /// Teks Uthmani polos dari markup tajwid (tanpa kode).
 String stripTajwidMarkup(String markup) =>
     parseTajwidMarkup(markup).map((segment) => segment.text).join();
