@@ -1,7 +1,7 @@
 name: quranx
 description: "Bibz Islamic — offline-first Quran application"
 publish_to: "none"
-version: 1.8.28+33
+version: 1.8.29+34
 
 environment:
   sdk: ">=3.14.0 <4.0.0"
@@ -52,8 +52,13 @@ flutter:
         - asset: assets/fonts/Amiri-Regular.ttf
         - asset: assets/fonts/Amiri-Bold.ttf
           weight: 700
-    # Amiri Quran (OFL): varian khusus mushaf, harakat dan
-    # tanda Uthmani dirancang menempel rapi di teks Quran.
-    - family: AmiriQuran
+    # Scheherazade New (OFL, SIL): font naskh untuk teks
+    # Quran berharakat penuh. Tanda waqf/anotasi Uthmani
+    # (jim, qaf-laa, laa, dst) glyph-nya duduk rendah
+    # (dasar +-0,73em di atas baseline) sehingga menempel
+    # tepat di atas harakat kata yang ditandai; font mushaf
+    # sebelumnya dasar glyph tandanya 1,31em sehingga tanda
+    # melayang di sela antarbaris (screenshot Ali 'Imran).
+    - family: ScheherazadeNew
       fonts:
-        - asset: assets/fonts/AmiriQuran-Regular.ttf
+        - asset: assets/fonts/ScheherazadeNew-Regular.ttf

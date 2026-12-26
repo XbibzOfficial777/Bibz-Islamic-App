@@ -82,36 +82,16 @@ class _ReaderScreenState extends State<ReaderScreen> {
               color: tajwidRuleColor(segment.code!, brightness),
             )
           : baseStyle;
-      // Tanda waqf/anotasi (jim ۚ, laa, qaf-laa, tiga titik,
-      // saktah, dst) dirender 0,66x: glyph Amiri Quran untuk
-      // tanda itu dasarnya 1,3em di atas baseline sehingga
-      // pada ukuran penuh melayang di sela antarbaris. Lebih
-      // kecil membuatnya duduk tepat di atas harakat kata
-      // yang ditandai, konsisten di semua surah. Huruf dan
-      // harakatnya sendiri tidak pernah dipecah dari cluster.
-      final buffer = StringBuffer();
-      var bufferIsMark = false;
-      void flush() {
-        if (buffer.isEmpty) return;
-        spans.add(
-          TextSpan(
-            text: buffer.toString(),
-            recognizer: recognizer,
-            style: bufferIsMark
-                ? style.copyWith(fontSize: (style.fontSize ?? 24) * 0.66)
-                : style,
-          ),
-        );
-        buffer.clear();
-      }
-
-      for (final rune in segment.text.runes) {
-        final isMark = isWaqfAnnotationMark(rune);
-        if (buffer.isNotEmpty && isMark != bufferIsMark) flush();
-        bufferIsMark = isMark;
-        buffer.writeCharCode(rune);
-      }
-      flush();
+      // Satu span per segmen, cluster utuh: huruf dasar,
+      // harakat, dan tanda waqf/anotasinya tidak pernah
+      // dipecah jadi span sendiri. Memecah tanda waqf ke
+      // span terpisah (walau lebih kecil) memutus shaping
+      // dan membuat tandanya melayang/bertumpuk; font
+      // mushaf yang glyph tandanya duduk rendah yang
+      // membuat tanda menempel, bukan pengecilan span.
+      spans.add(
+        TextSpan(text: segment.text, recognizer: recognizer, style: style),
+      );
     }
     spans.add(TextSpan(text: ' ', style: baseStyle, recognizer: recognizer));
     return spans;
@@ -1013,7 +993,8 @@ class _MushafViewState extends State<_MushafView> {
 }
 
 /// Gaya teks Arab mushaf yang konsisten di semua permukaan.
-/// Font Amiri Quran (khusus mushaf): harakat menempel rapi.
+/// Font Scheherazade New: harakat dan tanda waqf menempel
+/// rapi di atas kata yang ditandai (lihat mushafFontFamily).
 /// letterSpacing/wordSpacing wajib 0: spasi huruf tambahan
 /// merusak shaping Arab. Ukuran 24 (bukan 27) agar satu baris
 /// memuat cukup kata: justify tidak lagi melar spasi antar
@@ -1178,39 +1159,40 @@ class _MushafPageTextState extends State<_MushafPageText> {
   }
 }
 
-/// Legenda warna tajwid, satu baris geser horizontal di atas
-/// reader saat Mode tajwid aktif.
+/// Legenda warna tajwid di atas reader saat Mode tajwid
+/// aktif. Wrap dua baris agar semua label terlihat penuh di
+/// layar sempit; sebelumnya satu baris geser horizontal dan
+/// label terakhir terpotong ("Qalc...") tanpa petunjuk bisa
+/// digeser.
 class _TajwidLegend extends StatelessWidget {
   const _TajwidLegend();
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return SizedBox(
-      height: 36,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        itemCount: tajwidLegend.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 12),
-        itemBuilder: (context, index) {
-          final (label, code) = tajwidLegend[index];
-          return Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(
-                  color: tajwidRuleColor(code, theme.brightness),
-                  shape: BoxShape.circle,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 4,
+        children: [
+          for (final (label, code) in tajwidLegend)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: tajwidRuleColor(code, theme.brightness),
+                    shape: BoxShape.circle,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 5),
-              Text(label, style: theme.textTheme.labelMedium),
-            ],
-          );
-        },
+                const SizedBox(width: 5),
+                Text(label, style: theme.textTheme.labelMedium),
+              ],
+            ),
+        ],
       ),
     );
   }

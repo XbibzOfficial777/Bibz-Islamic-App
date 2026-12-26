@@ -3,8 +3,9 @@
 # lewat deep link, screenshot mode gelap dan terang,
 # verifikasi nama surah + legenda tajwid tampil di UI dump.
 # QS. 4:12 adalah ayat dengan tanda waqf jim yang
-# dilaporkan melayang; Al-Ikhlas surah pendek, Al-Baqarah
-# surah panjang.
+# dilaporkan melayang; Ali 'Imran 3:4 tanda qaf-laa yang
+# dilingkari user 2026-12-26; Al-Ikhlas surah pendek,
+# Al-Baqarah surah panjang.
 set -euo pipefail
 
 APK=build/app/outputs/flutter-apk/app-debug.apk
@@ -33,7 +34,7 @@ open_surah() {
         -d "quranx://surah/$1?ayah=$2" "$PKG" || true
     fi
     if grep -q "$3" "ui-$4.xml" 2>/dev/null && \
-       grep -q "Ghunnah" "ui-$4.xml" 2>/dev/null; then
+       grep -q "Qalqalah" "ui-$4.xml" 2>/dev/null; then
       echo "Surah $1 ayat $2 tampil setelah $((i * 2)) detik"
       sleep 3
       adb exec-out screencap -p > "screenshot-$4.png"
@@ -48,12 +49,14 @@ open_surah() {
 # Mode gelap (seperti screenshot user).
 adb shell cmd uimode night yes
 open_surah 4 12 "An-Nisa" mushaf-dark
+open_surah 3 1 "Imran" ali-imran-dark
 open_surah 112 1 "Al-Ikhlas" ikhlas-dark
 open_surah 2 255 "Al-Baqarah" baqarah-dark
 
 # Mode terang.
 adb shell cmd uimode night no
 open_surah 4 12 "An-Nisa" mushaf-light
+open_surah 3 1 "Imran" ali-imran-light
 open_surah 112 1 "Al-Ikhlas" ikhlas-light
 
 adb logcat -d > logcat.txt || true
